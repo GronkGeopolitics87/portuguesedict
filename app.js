@@ -120,7 +120,7 @@ const PERFECT = {
 };
 
 // bump when the data files are rebuilt, so browsers do not keep old copies
-const DATA_V = "2026-12-15h";
+const DATA_V = "2026-12-15i";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -799,18 +799,22 @@ async function sentenceView(q) {
     <div id="snGrammar"></div>
     <p class="sub" style="margin-top:16px;font-size:14px"><a href="#/tr/${encodeURIComponent(q)}">✎ ${esc(es ? "Corregir esta traducción o pegar un texto largo" : "Fix this translation or paste a long text")}</a></p></div>`;
   if ($("#snSay")) $("#snSay").onclick = () => speak(q, "pt-BR");
+  // the grammar only needs the dictionary: show it at once, while the translator loads
+  if (from === "pt") grammarBreakdown(q).then((h) => { if ($("#snGrammar") && $("#q").value.trim() === q) $("#snGrammar").innerHTML = h; });
   const res = await translate(q, from, to, true);
-  if ($("#q").value.trim() !== q && location.hash.indexOf(encodeURIComponent(q)) < 0) return;
+  if (!$("#snOut") || $("#q").value.trim() !== q) return;   // another search since
   $("#snOut").textContent = res.type === "result" ? res.result : res.error;
   if (res.archaic && res.archaic.length)
     $("#snNote").innerHTML = `<span class="archaic">${esc(L("trArchaic"))} ${res.archaic.map(([o, m]) => `<b>${esc(o)}</b> → ${esc(m)}`).join(" · ")}</span>`;
-  const pt = from === "pt" ? q : res.type === "result" ? res.result : "";
-  if (pt) $("#snGrammar").innerHTML = await grammarBreakdown(pt);
+  if (from !== "pt" && res.type === "result") {
+    const h = await grammarBreakdown(res.result);
+    if ($("#snGrammar") && $("#q").value.trim() === q) $("#snGrammar").innerHTML = h;
+  }
   // the same sentence in the third language, smaller (Portuguese -> Spanish and English)
   if (from === "pt") {
     const third = otherLang();
     const r2 = await translate(q, "pt", third, true);
-    if (r2.type === "result") $("#snOther").innerHTML = `${third === "en" ? "🇬🇧" : "🇪🇸"} ${esc(r2.result)}`;
+    if (r2.type === "result" && $("#snOther") && $("#q").value.trim() === q) $("#snOther").innerHTML = `${third === "en" ? "🇬🇧" : "🇪🇸"} ${esc(r2.result)}`;
   }
 }
 
