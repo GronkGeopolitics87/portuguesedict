@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- address of the assistant Worker (worker/); empty = assistant hidden -->
+<meta name="pd-api" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PortugueseDict: Portuguese–English Dictionary</title>
+<link rel="stylesheet" href="style.css?v=48">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">PortugueseDict</a>
+  <a class="toplink" id="rdLink" href="#/read">Reading</a>
+  <form id="searchForm" class="search" autocomplete="off">
+    <input id="q" type="search" placeholder="Search Portuguese or English" aria-label="Search" spellcheck="false">
+    <ul id="suggest" class="suggest" hidden></ul>
+  </form>
+  <div id="langToggle" class="langtoggle" role="group" aria-label="Translation language">
+    <button type="button" data-lang="en" title="Portuguese → English">🇬🇧 English</button>
+    <button type="button" data-lang="es" title="Portugués → español">🇪🇸 Español</button>
+  </div>
+</header>
+<main id="app"></main>
+<footer class="foot">
+  <span id="credit">Definitions and conjugations from</span> <a href="https://en.wiktionary.org/" target="_blank" rel="noopener">Wiktionary</a>
+  contributors (CC BY-SA 4.0, via <a href="https://kaikki.org/" target="_blank" rel="noopener">kaikki.org</a>) and
+  <a href="https://dicionario-aberto.net/" target="_blank" rel="noopener">Dicionário Aberto</a> (CC BY-SA 2.5 PT).
+  Translation models: <a href="https://github.com/Helsinki-NLP/Opus-MT" target="_blank" rel="noopener">OPUS-MT</a>, Helsinki-NLP (CC BY 4.0).
+</footer>
+<script src="variants.js?v=48"></script>
+<script src="read.js?v=48"></script>
+<script src="lit.js?v=48"></script>
+<script src="assistant.js?v=48"></script>
+<script src="grammar.js?v=48"></script>
+<script src="esconj.js?v=48"></script>
+<script src="app.js?v=48"></script>
+</body>
+</html>
