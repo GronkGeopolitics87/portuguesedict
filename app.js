@@ -447,12 +447,12 @@ async function speakDevice(text, lang, id) {
     let started = false, dropped = false;
     u.onstart = () => { started = true; };
     // some browsers (those inside other apps) list the voices but end at once without a sound: use the site's voice
-    u.onend = () => { if (!started && !dropped && id === sayId && !siteVoice(text, lang, id, true)) sayStatus(SAY[LANG].err); };
+    u.onend = () => { const silent = !started && !dropped; dropped = true; if (silent && id === sayId && !siteVoice(text, lang, id, true)) sayStatus(SAY[LANG].err); };
     u.onerror = (e) => { if (id === sayId && !/interrupted|canceled/.test(e.error)) sayStatus(SAY[LANG].err); };
     speechSynthesis.resume();
     speechSynthesis.speak(u);
     // now and then a browser swallows it: once more
-    if (again) setTimeout(() => { if (!started && id === sayId && window.sayNow === u) { dropped = true; speechSynthesis.cancel(); setTimeout(() => id === sayId && go(false), 120); } }, 1500);
+    if (again) setTimeout(() => { if (!started && !dropped && id === sayId) { dropped = true; speechSynthesis.cancel(); setTimeout(() => id === sayId && go(false), 120); } }, 1500);
   };
   go(true);
 }
