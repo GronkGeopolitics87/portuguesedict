@@ -59,11 +59,11 @@ function ids(text, conf, lang, known) {
 async function synth(text, lang, known) {
   const { conf, session } = await load(lang);
   const t = /[.!?…]\s*$/.test(text) ? text : text.trim() + ".";
-  const x = ids(t, conf, lang, known), q = conf.inference;
+  const x = ids(t, conf, lang, known), q = conf.inference, pt = lang === "pt-PT";   // the Portugal voice is clearer with less variation (measured with a speech recogniser)
   const r = await session.run({
     input: new ort.Tensor("int64", BigInt64Array.from(x.map(BigInt)), [1, x.length]),
     input_lengths: new ort.Tensor("int64", BigInt64Array.from([BigInt(x.length)]), [1]),
-    scales: new ort.Tensor("float32", Float32Array.from([q.noise_scale, q.length_scale * 1.1, q.noise_w]), [3]),
+    scales: new ort.Tensor("float32", Float32Array.from([pt ? 0.2 : q.noise_scale, q.length_scale * 1.1, pt ? 0.2 : q.noise_w]), [3]),
   });
   return { audio: Float32Array.from(Object.values(r)[0].data), rate: conf.audio.sample_rate };
 }

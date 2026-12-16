@@ -26,7 +26,8 @@ const T = {
     fix: "Correct", saveFix: "Save correction", yourFix: "your correction", readAs: "Read in modern Portuguese as:",
     translator: "Translator", trTitle: "Translate sentences", trPlaceholder: "Type in Portuguese or English: it translates as you type…",
     trButton: "Translate", trWords: "Words in this sentence", trWorking: "Translating…",
-    trPreparing: "Getting the translator ready… (the first time it downloads the model, which takes a moment; after that it is fast)", trDownloading: "Loading the translator (first time only)…",
+    trPreparing: "Getting the translator ready… (the first time it downloads the translator, about 320 MB; after that it is fast and works offline)", trDownloading: "Loading the translator (first time only)…",
+    ask: "Translate (downloads the translator once: 320 MB)", askShort: "Translate", askTip: "The translator runs on your device. It is downloaded once and then works offline.", pressEnter: "Press Enter to translate this sentence.",
     trFrom: "Portuguese", trTo: "English", trSwap: "Swap" },
   es: { placeholder: "Busca una palabra o escribe una oración (portugués o español)", listen: "escuchar", where: "Dónde se usa:",
     all: "Todos los países de habla portuguesa", everywhere: "En todas partes", plusRegional: "y con significados regionales en",
@@ -50,12 +51,13 @@ const T = {
     oldSpell: (w, m) => `⏳ «${w}» es una grafía antigua. Hoy se escribe «${m}».`,
     trArchaic: "⏳ Palabras arcaicas o grafías antiguas en este texto:",
     fix: "Corregir", saveFix: "Guardar corrección", yourFix: "tu corrección", readAs: "Leído en portugués moderno como:",
-    trPreparing: "Preparando el traductor… (la primera vez descarga el modelo y tarda un poco; después es rápido)",
+    trPreparing: "Preparando el traductor… (la primera vez descarga el traductor, unos 320 MB; después es rápido y funciona sin conexión)",
     esDefs: "Definición en español", viaEn: "vía inglés", viaEnTip: "Traducción obtenida a través del significado en inglés; puede ser menos precisa.", esTrans: "Traducciones al español", inEnglish: "en inglés",
     noEs: "El diccionario aún no tiene traducción al español de esta palabra. Traducción automática directa del portugués:",
     translator: "Traductor", trTitle: "Traducir oraciones", trPlaceholder: "Escribe en portugués o en español: se traduce mientras escribes…",
     trButton: "Traducir", trWords: "Palabras de esta oración", trWorking: "Traduciendo…",
     trDownloading: "Cargando el traductor (solo la primera vez)…",
+    ask: "Traducir (descarga el traductor una sola vez: 320 MB)", askShort: "Traducir", askTip: "El traductor funciona en tu dispositivo. Se descarga una vez y después sirve sin conexión.", pressEnter: "Pulsa Intro para traducir esta oración.",
     trFrom: "Portugués", trTo: "Español", trSwap: "Invertir" },
 };
 const L = (k, ...a) => { const v = T[LANG][k] ?? T.en[k]; return typeof v === "function" ? v(...a) : v; };
@@ -87,8 +89,14 @@ const USAGE_ES = { colloquial: "coloquial", informal: "informal", slang: "jerga"
   dialectal: "dialectal", nonstandard: "no estándar", transitive: "transitivo", intransitive: "intransitivo",
   pronominal: "pronominal", reflexive: "reflexivo", uncountable: "incontable", countable: "contable",
   historical: "histórico", poetic: "poético", diminutive: "diminutivo", augmentative: "aumentativo",
+  "medicine": "medicina", "natural-sciences": "ciencias naturales", "biology": "biología", "human-sciences": "ciencias humanas", "lifestyle": "vida cotidiana", "chemistry": "química", "sciences": "ciencias", "government": "gobierno", "loanword": "extranjerismo", "anatomy": "anatomía", "engineering": "ingeniería", "geography": "geografía", "computing": "informática", "mathematics": "matemáticas", "entertainment": "entretenimiento", "botany": "botánica", "pathology": "patología", "plural-only": "solo plural", "politics": "política", "linguistics": "lingüística", "hobbies": "aficiones", "business": "negocios", "biochemistry": "bioquímica", "law": "derecho", "Christianity": "cristianismo", "physical-sciences": "ciencias físicas", "games": "juegos", "transport": "transporte", "mysticism": "misticismo", "pharmacology": "farmacología", "grammar": "gramática", "military": "militar", "religion": "religión", "nautical": "náutica", "astronomy": "astronomía", "media": "medios", "biblical": "bíblico", "Música": "música", "geology": "geología", "ball-games": "juegos de pelota", "food": "comida", "cooking": "cocina", "inorganic-chemistry": "química inorgánica", "proscribed": "no recomendado", "philosophy": "filosofía", "architecture": "arquitectura", "by extension": "por extensión", "Constelação": "constelación", "arts": "artes", "Política": "política", "literature": "literatura", "geometry": "geometría", "Biologia": "biología", "Gramática": "gramática", "broadcasting": "radio y televisión", "video-games": "videojuegos", "economics": "economía", "Agricultura": "agricultura", "Catholicism": "catolicismo", "História": "historia", "electrical-engineering": "ingeniería eléctrica", "euphemistic": "eufemismo", "history": "historia", "art": "arte", "communications": "comunicaciones", "Catolicismo": "catolicismo", "psychology": "psicología", "Filosofia": "filosofía", "Árvore": "árbol", "cytology": "citología", "ambitransitive": "transitivo e intransitivo", "agriculture": "agricultura", "immunology": "inmunología", "journalism": "periodismo", "Física": "física", "childish": "infantil", "ecology": "ecología", "genetics": "genética", "Economia": "economía", "card-games": "juegos de cartas", "physiology": "fisiología", "finance": "finanzas", "impersonal": "impersonal", "Islam": "islam", "Matemática": "matemáticas", "publishing": "edición", "heraldry": "heráldica", "climatology": "climatología", "archaeology": "arqueología", "Literatura": "literatura", "Psicologia": "psicología", "Geologia": "geología", "film": "cine", "aeronautics": "aeronáutica", "aerospace": "aeroespacial", "logic": "lógica", "ecclesiastical": "eclesiástico", "education": "educación", "Etnônimo": "etnónimo", "Southern-Brazil": "sur de Brasil", "North-Brazil": "norte de Brasil", "Northeast-Brazil": "nordeste de Brasil", "endearing": "cariñoso", "neurology": "neurología", "automotive": "automoción", "meteorology": "meteorología", "Futebol": "fútbol", "anthropology": "antropología", "Militar": "militar", "auxiliary": "auxiliar", "Fonética": "fonética", "LGBT": "LGBT", "ophthalmology": "oftalmología", "fiction": "ficción", "pseudoscience": "pseudociencia", "folklore": "folclore", "microbiology": "microbiología", "Astronomia": "astronomía", "slur": "insulto", "astrology": "astrología", "dentistry": "odontología", "Geometria": "geometría", "Sexualidade": "sexualidad", "arithmetic": "aritmética", "law-enforcement": "policía", "parapsychology": "parapsicología", "entomology": "entomología", "Crime": "delito", "Paleontologia": "paleontología", "geopolitics": "geopolítica", "algebra": "álgebra", "cardiology": "cardiología", "Cor": "color", "board-games": "juegos de mesa", "chess": "ajedrez", "fantasy": "fantasía", "rail-transport": "ferrocarril", "railways": "ferrocarril", "construction": "construcción", "fishing": "pesca", "mycology": "micología", "Jogo": "juego", "oncology": "oncología", "Sociologia": "sociología", "Farmácia": "farmacia", "computer-hardware": "hardware", "clothing": "ropa", "ichthyology": "ictiología", "mechanical-engineering": "ingeniería mecánica", "Televisão": "televisión", "embryology": "embriología", "Anglicism": "anglicismo", "Letra": "letra", "Folclore": "folclore", "ethics": "ética", "Psiquiatria": "psiquiatría", "athletics": "atletismo", "graph-theory": "teoría de grafos", "printing": "imprenta", "dermatology": "dermatología", "Eletrônica": "electrónica", "banking": "banca", "linear-algebra": "álgebra lineal", "dance": "danza", "dancing": "danza", "Bioquímica": "bioquímica", "manufacturing": "fabricación", "Telefonia": "telefonía", "Dança": "danza", "Lógica": "lógica", "Bebida": "bebida", "Antropologia": "antropología", "bullfighting": "tauromaquia", "sports": "deportes", "music": "música", "zoology": "zoología", "physics": "física", "theater": "teatro", "theology": "teología", "Judaism": "judaísmo", "usually": "normalmente", "Comemoração": "conmemoración", "Mineral": "mineral", "Heráldica": "heráldica", "Internet": "internet", "perfective": "perfectivo", "relational": "relacional", "invariable": "invariable", "singular-only": "solo singular", "collective": "colectivo", "metonymically": "por metonimia", "ironic": "irónico", "copulative": "copulativo", "ergative": "ergativo", "capitalized": "con mayúscula",
   abbreviation: "abreviatura", acronym: "sigla", initialism: "sigla", neologism: "neologismo", familiar: "familiar" };
 const usage = (u) => (LANG === "es" ? USAGE_ES[u] || u : u);
+// the headword line and the notes on a form: "casa f (plural casas)", "feminine plural of"
+const HEAD_ES = { plural: "plural", feminine: "femenino", masculine: "masculino", singular: "singular", or: "o", and: "y", "first-person": "1.ª persona", "second-person": "2.ª persona", "third-person": "3.ª persona", "first/third-person": "1.ª/3.ª persona", present: "presente", past: "pasado", participle: "participio", preterite: "pretérito", uncountable: "incontable", countable: "contable",
+  comparable: "admite grado", not: "no", by: "según el", sense: "significado", invariable: "invariable", comparative: "comparativo", superlative: "superlativo", usually: "normalmente", diminutive: "diminutivo", augmentative: "aumentativo", no: "sin", short: "breve", gerund: "gerundio", indicative: "de indicativo", subjunctive: "de subjuntivo", imperfect: "imperfecto", pluperfect: "pluscuamperfecto", future: "futuro", conditional: "condicional", imperative: "imperativo", personal: "personal", infinitive: "infinitivo", degree: "", female: "femenino", equivalent: "", rare: "poco usada", form: "forma", of: "de" };
+const wordsEs = (t) => t.replace(/past participle/g, "participle").replace(/[a-z]+(?:[-/][a-z]+)*/g, (w) => HEAD_ES[w] ?? w).replace(/ {2,}/g, " ").trim();
+const headLine = (h, word) => (LANG === "es" && h.startsWith(word) ? word + h.slice(word.length).replace(/(^|[\s(,])([a-z][a-z/-]+)(?=[\s),]|$)/g, (m, a, w) => (HEAD_ES[w] != null ? a + HEAD_ES[w] : m)) : h);
 const PRON = ["eu", "tu", "ele/ela/você", "nós", "vós", "eles/elas/vocês"];
 const PRON_SHORT = ["eu", "tu", "ele/ela", "nós", "vós", "eles/elas"];
 const TENSE = {
@@ -120,7 +128,7 @@ const PERFECT = {
 };
 
 // bump when the data files are rebuilt, so browsers do not keep old copies
-const DATA_V = "2026-12-16g";
+const DATA_V = "2026-12-16j";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -347,7 +355,11 @@ function esWord([w, tags], e = null, label = false) {
 }
 function describeForm(code) {
   if (code === "1913 spelling") return esc(LANG === "es" ? "grafía antigua (anterior a 1911)" : "old spelling (before 1911)");
-  if (!code.includes(":")) return esc(code);
+  if (!code.includes(":")) {
+    if (LANG !== "es") return esc(code);
+    const m = code.match(/^(.*?) of (\S+)$/);   // only the note: the word after "of" stays Portuguese
+    return esc(m ? `${wordsEs(m[1])} de ${m[2]}` : wordsEs(code));
+  }
   const [tid, i] = code.split(":");
   return `${esc(tense(tid))}, <i>${esc(PRON[+i])}</i>`;
 }
@@ -398,7 +410,7 @@ const deviceVoices = () => new Promise((done) => {   // the list arrives late in
 });
 function startTts() {
   if (ttsWorker) return;
-  ttsWorker = new Worker("tts-worker.js?v=3", { type: "module" });
+  ttsWorker = new Worker("tts-worker.js?v=4", { type: "module" });
   ttsWorker.onmessage = ({ data }) => {
     if (data.type === "progress") { if (ttsWorker.wanted) sayStatus(data.p < 1 ? SAY[LANG].load(Math.round(data.p * 100)) : SAY[LANG].make); return; }
     if (data.type === "audio") { ttsWorker.failed = false; clips.set(ttsWorker.keys[data.id], data); if (clips.size > 60) clips.delete(clips.keys().next().value); }
@@ -529,15 +541,18 @@ function senseHtml(s, e) {
   let main;
   if (s.pt) { // definition written in Portuguese (Portuguese Wiktionary): show it, translated automatically
     main = `<span class="gloss" data-gl="pt">${esc(s.g)}</span>${chips}
-      <div class="autotr sub" data-text="${esc(s.g)}">…</div>`;
+      ${LANG === "es" && s.d ? `<div class="sub autotr"><span data-gl="es">${esc(s.d)}</span> <span class="chip">${esc(L("autoTr"))}</span></div>` : `<div class="autotr sub" data-text="${esc(s.g)}">…</div>`}`;
   } else if (LANG === "es" && s.es && s.es.length) {
     main = `<span class="gloss">${s.es.map((x) => esWord(x, e)).join(", ")}</span>${chips}
       <div class="sub" style="font-size:14px">${esc(L("inEnglish"))}: <span data-gl="en">${esc(s.g)}</span></div>`;
+  } else if (LANG === "es" && glossEs(s.g)) {   // "past participle of prender" -> "participio de prender"
+    const g = glossEs(s.g), m = g.match(/^(.* de |falta de ortografía por )([\p{L}-]+)$/u);
+    main = `<span class="gloss">${m && !/^(?:municipio|ciudad|pueblo|localidad|barrio|natural|parroquia|estado|distrito)/.test(g) ? esc(m[1]) + link(m[2]) : esc(g)}</span>${chips}`;
   } else {
     main = `<span class="gloss" data-gl="en">${esc(s.g)}</span>${LANG === "es" ? ` <span class="chip">${esc(L("inEnglish"))}</span>` : ""}${chips}`;
   }
   return `<li>${main}
-    ${s.x.map(([pt, en]) => `<div class="ex"><div class="pt" data-gl="pt">${esc(pt)}</div>${en ? `<div class="en" data-gl="en">${esc(en)}</div>` : ""}</div>`).join("")}
+    ${s.x.map(([pt, en]) => `<div class="ex"><div class="pt" data-gl="pt">${esc(pt)}</div>${LANG === "es" ? `<div class="en autotr" data-text="${esc(pt)}">…</div>` : en ? `<div class="en" data-gl="en">${esc(en)}</div>` : ""}</div>`).join("")}
     ${s.syn && s.syn.length ? `<div class="links">${esc(L("syn"))}: ${s.syn.map(link).join(", ")}</div>` : ""}
   </li>`;
 }
@@ -549,7 +564,7 @@ function spanishBlock(e) {
   const esm = (e.esm || []).filter((m) => !m[1]);
   if (esm.length && !(e.esg && e.esg.length) && !(e.esd && e.esd.length) && !e.s.some((s) => s.es && s.es.length)) {
     out += `<div class="esbox"><p class="pos">${esc(L("esTrans"))}</p><p class="gloss" style="font-size:20px">${esm.map(([w]) => esWord([w, []], e, true)).join(", ")}
-      ${(e.esm || []).some((m) => m[2]) ? "" : `<span class="chip" title="Traducción automática directa del portugués al español (sin pasar por el inglés), comprobada traduciéndola de vuelta.">traducción automática comprobada</span>`}</p></div>`;
+      ${(e.esm || []).some((m) => m[2] === "auto") ? `<span class="chip" title="Directa del portugués, sin pasar por el inglés: sale de Wikipedia, de reglas de ortografía, de un sinónimo o del traductor, y se comprueba con el significado. Nadie la ha revisado a mano.">automática, sin revisar</span>` : (e.esm || []).some((m) => m[2]) ? "" : `<span class="chip" title="Traducción automática directa del portugués al español (sin pasar por el inglés), comprobada traduciéndola de vuelta.">traducción automática comprobada</span>`}</p></div>`;
   }
   if (e.esd && e.esd.length) {
     out += `<div class="esbox"><p class="pos">${esc(L("esDefs"))}</p><ol class="senses">${e.esd.map(([g, r]) =>
@@ -592,11 +607,19 @@ async function varyList(src, out) {
   return keep.join("");
 }
 // Fill in the automatic translations of Portuguese definitions after the page is drawn.
-async function fillAutoTranslations() {
-  await fillLiterature();
-  await fillAPrefix();
+// The translator is a large download (once): on a word's page it only starts by itself when it is already on the device.
+const mtReady = () => localStorage.getItem("mtReady") === "2";
+async function fillAutoTranslations(asked = false) {
+  if (!asked) { await fillLiterature(); await fillAPrefix(); }
+  if (!asked && !mtReady()) {
+    document.querySelectorAll(".autotr[data-text]").forEach((el, i) => (el.innerHTML = `<button class="say trask" type="button" title="${esc(L("askTip"))}">${esc(i ? L("askShort") : L("ask"))}</button>`));
+    return;
+  }
+  if (asked) document.querySelectorAll(".autotr[data-text]").forEach((el, i) => (el.innerHTML = i ? "…" : '… <span class="trstatus"></span>'));
   for (const el of document.querySelectorAll(".autotr[data-text]")) {
+    if (!el.isConnected) return;   // another page meanwhile
     const text = el.dataset.text;
+    if (!text) continue;
     el.removeAttribute("data-text");
     const res = await translate(text, "pt", LANG, true);
     // a word on its own is easily mistaken (aceso -> "acceso"): shown only if it translates back to the same word
@@ -608,6 +631,8 @@ async function fillAutoTranslations() {
     else el.textContent = "";
   }
 }
+
+document.addEventListener("click", (ev) => { if (ev.target.closest(".trask")) fillAutoTranslations(true); });
 
 // Every word of a translation, definition or example opens its own page (instruido, learned).
 // Elements marked data-gl="es|en|pt" get their links as soon as they are drawn (see the observer below).
@@ -705,18 +730,25 @@ async function baseForm(q, lang) {
   return null;
 }
 
+// the word's origin, in Spanish by rule (notes-es.js)
+function originLine(ety) {
+  const t = etymClean(ety || "");
+  if (t.length < 4) return "";
+  const es = LANG === "es" ? etymEs(t) : null;
+  return `<p class="ety"><b>${esc(L("origin"))}</b> ${esc(mask(es || t))}${LANG === "es" && !es && /\b(?:the|from|of|and|literally)\b/i.test(t) ? ` <span class="chip">${esc(L("inEnglish"))}</span>` : ""}</p>`;
+}
 function dictView(word, entries, notice) {
   const anyEs = entries.some((e) => (e.esd && e.esd.length) || (e.esg && e.esg.length) || (e.esm || []).some((m) => !m[1]) || e.s.some((s) => s.pt || (s.es && s.es.length)));
   const blocks = entries.map((e) => `<div class="card">
     <p class="pos">${esc(POS[LANG][e.pos] || e.pos)}</p>
-    <div class="head">${esc(e.head)}</div>
+    <div class="head">${esc(headLine(e.head, word))}</div>
     ${e.see ? `<div class="notice">≈ ${e.see.map(link).join(", ")} <span class="sub">(${esc(L("seeSyn"))})</span></div>` : ""}
     ${spanishBlock(e)}${englishBlock(e)}
     <ol class="senses">${e.s.map((s) => senseHtml(s, e)).join("")}</ol>
     ${e.syn.length ? `<div class="links">${esc(L("syn"))}: ${e.syn.map(link).join(", ")}</div>` : ""}
     ${e.rel.length ? `<div class="links">${esc(L("rel"))}: ${e.rel.map(link).join(", ")}</div>` : ""}
     ${e.conj ? `<div class="links"><a href="#/conj/${encodeURIComponent(word)}">${esc(L("seeConj", word))}</a></div>` : ""}
-    ${e.ety ? `<p class="ety"><b>${esc(L("origin"))}</b> ${esc(mask(e.ety))}</p>` : ""}
+    ${originLine(e.ety)}
   </div>`).join("");
   // no Spanish from the dictionary: a direct Portuguese -> Spanish machine translation of the word (no English)
   const noEs = LANG === "es" && !anyEs ? `<div class="notice">${esc(L("noEs"))}
@@ -821,7 +853,7 @@ function homeView() {
   return `<div class="card home"><h1>${esc(L("homeTitle"))}</h1>
     <p class="sub">${esc(L("homeSub"))}</p>
     <div class="flaglist">${Object.keys(COUNTRY).filter((c) => !["AF", "UY"].includes(c)).map((c) => flagChip([c, null])).join("")}</div>
-    <p>${esc(L("tryW"))} ${tries.map(([m, w]) => `<a href="#/${m}/${encodeURIComponent(w)}">${esc(w)}</a>`).join(" · ")}</p></div>`;
+    <p>${esc(L("tryW"))} ${tries.map(([m, w]) => `<a href="#/${m}/${encodeURIComponent(w)}">${esc(w)}</a>`).join(" · ")}</p></div><div id="offline"></div>`;
 }
 
 function notFound(q) {
@@ -830,7 +862,7 @@ function notFound(q) {
 
 // ------------------------------------------------------------------ sentence translator
 // Runs inside the page (translate-worker.js): no browser feature, account or outside service needed.
-const worker = new Worker("translate-worker.js?v=45", { type: "module" });
+const worker = new Worker("translate-worker.js?v=49", { type: "module" });
 let reqId = 0;
 const waiting = {};
 let loadingMsg = null;
@@ -841,6 +873,7 @@ worker.onmessage = ({ data }) => {
   } else if (data.type === "result" || data.type === "error") {
     loadingMsg = null;
     document.querySelectorAll(".trstatus").forEach((el) => (el.textContent = ""));
+    if (data.type === "result" && data.model === "itc") localStorage.setItem("mtReady", "2");
     const cb = waiting[data.id]; delete waiting[data.id];
     if (cb) cb(data);
   }
@@ -942,6 +975,26 @@ async function causeIn(text) {
   }
   return null;
 }
+// The model sometimes puts a past action in the present (ensinou -> "enseña"). Its other versions are at hand: when a verb
+// can only be a past form in Portuguese, the first version with a past verb is taken.
+async function keepTense(src, res, to) {
+  if (!res || !res.alts || res.alts.length < 2 || res.fixed) return res;
+  let past = false;
+  for (const w of src.toLowerCase().match(/\p{L}+/gu) || []) {
+    const { entry, form } = await lookupPt(w);
+    if (!entry && form && form[0] === w && form[1].every(([, d]) => /^ind_(?:pret|plup):/.test(d))) { past = true; break; }
+  }
+  if (!past) return res;
+  const isPast = async (text) => {
+    for (const w of text.toLowerCase().match(/[\p{L}']+/gu) || []) {
+      if (to === "en" ? /\w{2}ed$/.test(w) || /^(?:did|didn't|was|were|had|went|could|would)$/.test(w) || (EN_IRR[w] && !/ing$/.test(w) && !["is", "am", "are", "does", "goes", "has", "been", "being"].includes(w)) : /^(?:he|has|ha|hemos|habéis|han|había\p{L}*|fu\p{L}+)$/u.test(w)) return true;
+      if (to === "es") for (const v of await formOf(w, "es")) { const c = await esConjugate(v); if (c && [...(c.t.ind_pret || []), ...(c.t.ind_impf || [])].includes(w)) return true; }
+    }
+    return false;
+  };
+  for (const t of res.alts) if (await isPast(t)) return { ...res, result: t };
+  return res;
+}
 // Portuguese text is modernised first (Camões, older books), so the model sees words it knows.
 async function translate(text, from, to, always = false) {
   if (from !== "pt") return fixLeaks(text, await translateRaw(text, from, to, always), from, to);
@@ -957,7 +1010,7 @@ async function translate(text, from, to, always = false) {
     }
     return { ...a, result: out, modern: modern !== text ? modern : null, archaic: changes };
   }
-  const res = await fixLeaks(modern, await translateRaw(modern, from, to, always), from, to);
+  const res = await keepTense(modern, await translateRaw(modern, from, to, always), to);
   if (to === "es") await fixNouns(modern, res);
   return { ...res, modern: modern !== text ? modern : null, archaic: changes };
 }
@@ -1153,6 +1206,7 @@ async function sentenceView(q, lang = null) {
         <button class="say voicebtn" type="button" data-g="f" aria-pressed="${VOICE === "f"}" onclick="setVoice('f')">♀ ${esc(L("female"))}</button>
         <button class="say voicebtn" type="button" data-g="m" aria-pressed="${VOICE === "m"}" onclick="setVoice('m')">♂ ${esc(L("male"))}</button></span></div>
     <p id="snNote" class="note"></p>
+    <div id="snHuman"></div>
     <div id="snGrammar"></div>
     <div id="snFull"></div>
     <p class="sub" style="margin-top:16px;font-size:14px"><a href="#/tr/${encodeURIComponent(q)}">✎ ${esc(es ? "Corregir esta traducción o pegar un texto largo" : "Fix this translation or paste a long text")}</a></p></div>`;
@@ -1161,6 +1215,7 @@ async function sentenceView(q, lang = null) {
   // the grammar only needs the dictionary: show it at once, while the translator loads
   for (const k of ["pt", "es", "en"]) FULL[k] = k === from ? q : "";
   if (from === "pt") grammarBreakdown(q).then((h) => { if ($("#snGrammar") && $("#q").value.trim() === q) { $("#snGrammar").innerHTML = h; drawFull(); } });
+  if (from === "pt") humanStanza(q).then((h) => { if (h && $("#snHuman") && $("#q").value.trim() === q) $("#snHuman").innerHTML = h; });
   const res = await translate(q, from, to, true);
   if (!$("#snOut") || $("#q").value.trim() !== q) return;   // another search since
   $("#snOut").textContent = res.type === "result" ? res.result : res.error;
@@ -1183,6 +1238,8 @@ async function sentenceView(q, lang = null) {
     if (r2.type === "result" && $("#snOther") && $("#q").value.trim() === q) {
       if (from === "pt") $("#snOther").innerHTML = `${third === "en" ? "🇬🇧" : "🇪🇸"} <span data-gl="${third}">${esc(r2.result)}</span>`;
       FULL[third] = r2.result; drawFull();
+      const h = await grammarBreakdown(FULL.pt);   // now with the meanings this sentence uses
+      if ($("#snGrammar") && $("#q").value.trim() === q) $("#snGrammar").innerHTML = h;
     }
   }
 }
@@ -1226,11 +1283,7 @@ function bindTranslator() {
     $("#trMem").textContent = res.fixed ? "✓ " + L("yourFix") : res.cached ? "⚡ " + L("remembered") : "";
     $("#trModern").innerHTML = (res.archaic && res.archaic.length ? `<span class="archaic" style="display:block">${esc(L("trArchaic"))} ${
       res.archaic.map(([o, m]) => `<b>${esc(o)}</b> → ${esc(m)}`).join(" · ")}</span>` : "") +
-      (res.modern ? `${esc(L("readAs"))} <i>${esc(res.modern)}</i>` : "") +
-      (res.via === "en" ? `<span style="display:block">⚠️ ${esc(LANG === "es"
-        ? "Traducido pasando por el inglés (el modelo directo portugués↔español aún no se ha cargado): puede haber errores."
-        : "Translated through English (the direct Portuguese↔Spanish model is not loaded yet): there may be mistakes.")}${
-        res.leaked && res.leaked.length ? ` ${esc(LANG === "es" ? "Palabras inglesas corregidas con el diccionario:" : "English words fixed with the dictionary:")} ${res.leaked.map(esc).join(", ")}.` : ""}</span>` : "");
+      (res.modern ? `${esc(L("readAs"))} <i>${esc(res.modern)}</i>` : "");
     const ptWords = ptText || (to === "pt" && res.type === "result" ? res.result : "");
     if (ptWords) grammarBreakdown(ptWords).then((h) => { if (input.value.trim() === text) $("#trGrammar").innerHTML = h; });
     $("#trWords").innerHTML = ptWords ? `<p class="pos" style="margin-top:16px">${esc(L("trWords"))}</p><p class="trwords">${
@@ -1283,6 +1336,20 @@ const other = () => LANG;
 const lookupOther = (q, lang = other()) => (lang === "es" ? lookupEs(q) : lookupEn(q));
 const otherLang = () => (LANG === "es" ? "en" : "es");
 
+const PLURALS = new Set("children men women people feet teeth geese mice wives knives leaves halves wolves thieves selves oxen lives".split(" "));
+// a Spanish or English word, or the word a form of it belongs to: [word shown, results, forms]
+async function searchHits(q, mode, full = false) {
+  const hits = await lookupOther(q, mode), forms = await formOf(q, mode);
+  let show = hits && !(mode === "en" && EN_IRR[q.toLowerCase()] === "be") ? [q, hits] : null;
+  if (!show) { const small = smallWord(q.toLowerCase(), mode); if (small) show = [q, small]; }
+  if (show && mode === "en" && PLURALS.has(q.toLowerCase())) {   // children: what "child" means, then the rest
+    const base = (await lookupOther(EN_IRR[q.toLowerCase()], mode)) || [];
+    show = [q, [...base, ...hits.filter((h) => !base.some((x) => x[0] === h[0]))]];
+  }
+  for (const f of forms) if (!show) { const h = await lookupOther(f, mode); if (h) show = [f, h]; }
+  show ||= await baseForm(q, mode);
+  return full ? { show, forms } : show ? show[1] : [];
+}
 async function route() {
   const app = $("#app");
   if (location.hash === "#/read") return void readRoute();
@@ -1292,21 +1359,16 @@ async function route() {
     return;
   }
   const [, mode, raw] = location.hash.match(/^#\/(pt|en|es|conj|q)\/(.+)$/) || [];
-  if (!mode) { app.innerHTML = homeView(); return; }
+  if (!mode) { app.innerHTML = homeView(); if (window.drawOffline) drawOffline(); return; }
   const q = decodeURIComponent(raw).trim();
   $("#q").value = q;
   document.title = `${q} | PortugueseDict`;
   app.innerHTML = `<div class="card sub">${esc(L("lookingUp", q))}</div>`;
 
   if (mode === "en" || mode === "es") {
-    const hits = await lookupOther(q, mode);
-    const forms = await formOf(q, mode);
+    const { show, forms } = await searchHits(q, mode, true);
     const note = forms.length ? `<div class="notice"><b>${esc(q)}</b> ${esc(L("formOf"))} ${forms.map((f) =>
       `<a href="${glHref(f, mode)}">${esc(f)}</a>`).join(", ")}</div>` : "";
-    let show = hits && !(mode === "en" && EN_IRR[q.toLowerCase()] === "be") ? [q, hits] : null;
-    if (!show) { const small = smallWord(q.toLowerCase(), mode); if (small) show = [q, small]; }
-    for (const f of forms) if (!show) { const h = await lookupOther(f, mode); if (h) show = [f, h]; }
-    show ||= await baseForm(q, mode);
     if (!show) {   // a Portuguese word quoted in a definition, or else translated live
       const pt = await lookupPt(q);
       if (pt.entry || pt.form) return void location.replace(glHref(q, "pt"));
@@ -1416,6 +1478,7 @@ function applyLang() {
   $("#q").placeholder = L("placeholder");
   $("#credit").textContent = L("credit");
   $("#rdLink").textContent = R("nav");
+  $("#report").textContent = { en: "⚑ Report a mistake", es: "⚑ Avisar de un error" }[LANG];
   document.querySelectorAll("#langToggle button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === LANG));
 }
 $("#langToggle").addEventListener("click", (e) => {
@@ -1445,6 +1508,7 @@ input.addEventListener("input", () => {
     const text = input.value.trim();
     list.innerHTML = `<li class="live" data-s="1"><span class="sub trstatus">${esc(loadingMsg || L("trWorking"))}</span></li>`;
     list.hidden = false;
+    if (!mtReady()) { list.innerHTML = `<li class="live" data-s="1"><span class="sub">${esc(L("pressEnter"))}</span></li>`; return; }
     liveTimer = setTimeout(async () => {
       const from = detectLang(text), to = from === "pt" ? LANG : "pt";
       const res = await translate(text, from, to);

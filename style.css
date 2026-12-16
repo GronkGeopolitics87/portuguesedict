@@ -242,3 +242,18 @@ a.gl:hover, a.gl:focus-visible { color: var(--accent); text-decoration-color: cu
 #saynote[hidden] { display: none; }
 
 .esart { color: var(--muted, #6b7a72); font-weight: 400; }
+
+.repbar { max-width: 860px; margin: 0 auto; padding: 0 20px 8px; text-align: right; }
+#reportBox { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); width: min(460px, calc(100vw - 32px)); padding: 20px; }
+#reportBox::backdrop { background: rgba(0,0,0,.4); }
+#reportBox h2 { margin: 0 0 12px; font-size: 20px; }
+#reportBox label { display: block; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+#reportBox select, #reportBox textarea { display: block; width: 100%; margin-top: 4px; font: inherit; font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.rpbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+.rpbtns .say, #offSave, #offInstall { padding: 8px 14px; }
+.human { margin: 16px 0 0; }
+.human summary { cursor: pointer; }
+.trio { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 18px; }
+.trio .litq { margin: 10px 0 0; }
+.trio blockquote { font-size: 15px; }
+.chip { white-space: normal; overflow-wrap: anywhere; }

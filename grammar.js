@@ -62,16 +62,56 @@ const PERSON = { pt: ["eu", "tu", "ele/ela/você", "nós", "vós", "eles/elas/vo
   en: ["I", "you", "he/she/you", "we", "you (pl.)", "they/you (pl.)"] };
 const gPerson = (i) => PERSON[GRAM][i];
 
-// Spanish and English of a dictionary word (first direct Spanish; first English gloss head)
-function meaningOf(ents) {
-  const e = ents[0];
-  const es = (e.esg && e.esg[0] && e.esg[0][0]) || (e.s.find((s) => s.es && s.es.length) || {}).es?.[0]?.[0] || "";
-  const g = (e.s.find((s) => !s.pt) || {}).g || "";
-  const en = g.replace(/\s*\(.*$/, "").split(/[;,:]/)[0].trim();
-  return [es, en];
+// Spanish and English of a dictionary word. With the translation of the whole sentence at hand (ctx), the meaning that
+// appears in it is taken: "banco" is "bench" in "sentei no banco". Without it, or if none does: the first meaning.
+const headWords = (g) => g.replace(/\s*\([^)]*\)/g, "").split(/[;,:]/).map((x) => x.replace(/^(?:to|an?|the)\s+/i, "").trim()).filter((x) => x && x.length < 30);
+function meaningOf(ents, ctx = null, refl = false) {
+  const es = [], en = [], isRefl = (s) => (s.u || []).some((u) => /pronominal|reflexive/.test(u));
+  const put = (list, w, r) => { if (w && !list.some((x) => x[0] === w)) list.push([w, r]); };
+  for (const e of ents) {
+    if (refl && e.pos === "verb") {
+      for (const m of e.esm || []) if (m[1]) put(es, m[0], 1);
+      for (const s of e.s.filter(isRefl)) { for (const t of s.es || []) put(es, t[0], 1); if (!s.pt) for (const g of headWords(s.g)) put(en, g, 1); }
+    }
+    for (const t of e.esg || []) put(es, t[0]);
+    for (const s of e.s) for (const t of s.es || []) put(es, t[0]);
+    for (const m of e.esm || []) if (!m[1]) put(es, m[0]);
+    for (const s of e.s) if (!s.pt && !(isRefl(s) && !refl)) { const h = headWords(s.g); put(en, h[0]); }
+    for (const w of e.enx || []) put(en, w);
+    for (const s of e.s) if (!s.pt) for (const g of headWords(s.g)) put(en, g);
+  }
+  const pick = (list, seen) => {
+    if (!list.length) return "";
+    let best = list[0], rank = refl && best[1] ? 2 : 9;
+    if (seen) for (const c of list) {
+      if (/^(?:be|have|do|ser|estar|haber|tener|hacer)$/.test(c[0])) continue;   // in almost every sentence: they prove nothing
+      const w = c[0].toLowerCase().replace(/(ar|er|ir|ír)se$/, "$1").replace(/ír$/, "ir"), r = seen.get(w) ?? (/\s/.test(w) ? seen.get(w.split(/\s+/)[0] + "…") ?? 9 : 9);
+      if (r < rank) { best = c; rank = r; }
+    }
+    return best[0];
+  };
+  let s = pick(es, ctx && ctx.es);
+  if (refl && s && ctx && ctx.refl && /(?:ar|er|ir|ír)$/.test(s) && ents.some((e) => e.pos === "verb")) s += "se";
+  return [s, pick(en, ctx && ctx.en)];
+}
+// the words of a translation with their dictionary forms: 0 = as written, 1 = its infinitive or singular, 2 = a guess
+async function contextOf(es, en) {
+  const read = async (text, lang) => {
+    const seen = new Map(), put = (w, r) => { if (!(seen.get(w) <= r)) seen.set(w, r); };
+    for (const w of new Set((text || "").toLowerCase().match(/[\p{L}']+/gu) || [])) {
+      put(w, 0);
+      for (const f of await formOf(w, lang)) { put(f, 1); put(f.replace(/ír$/, "ir"), 1); }
+      if (lang === "es") {
+        for (const c of [w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ces$/, "z")]) put(c, 1);
+        put(w.replace(/as?$/, "o"), 2); put(w.replace(/ad[oa]s?$/, "ar"), 2);
+      } else for (const c of [w.replace(/s$/, ""), w.replace(/es$/, ""), w.replace(/ies$/, "y"), w.replace(/ed$/, ""), w.replace(/d$/, ""), w.replace(/ied$/, "y"), w.replace(/ing$/, ""), w.replace(/ing$/, "e"), w.replace(/([b-df-hj-np-tv-z])\1(?:ed|ing)$/, "$1")]) put(c, 1);
+    }
+    return seen;
+  };
+  return { es: await read(es, "es"), en: await read(en, "en"), refl: /(^|[^\p{L}])(?:se|me|te|nos|os)\s+\p{L}|\p{L}(?:ar|er|ir|ando|endo)se(?!\p{L})/iu.test(es || "") };
 }
 
-async function analyzeWord(w, prev, next, prevCat = "") {
+async function analyzeWord(w, prev, next, prevCat = "", ctx = null, refl = false) {
   const lo = w.toLowerCase();
   if (CONTR[lo] && !(lo === "nos" && /^(?:[a-zà-ú]+(?:mos|m|s)?)$/.test(next || "") && prev && GW[prev]?.[0] === "pron")) {
     const [parts, es, en] = CONTR[lo];
@@ -86,7 +126,7 @@ async function analyzeWord(w, prev, next, prevCat = "") {
   // verb with attached pronoun: lembrou-se, dá-me, vê-lo
   const hy = lo.match(/^([a-zà-úç]+)-(me|te|se|lhe|lhes|nos|vos|o|a|os|as|lo|la|los|las|no|na)$/);
   if (hy) {
-    const v = await analyzeWord(hy[1].replace(/([áéêô])$/, (m) => ({ á: "ar", é: "er", ê: "er", ô: "or" })[m]), prev, next);
+    const v = await analyzeWord(hy[1].replace(/([áéêô])$/, (m) => ({ á: "ar", é: "er", ê: "er", ô: "or" })[m]), prev, next, "", ctx, /^(?:se|me|te|nos|vos)$/.test(hy[2]));
     return { ...v, w, tag: `${v.tag} + ${hy[2]}`, clitic: hy[2] };
   }
   let { entry, form } = await lookupPt(lo);
@@ -109,7 +149,8 @@ async function analyzeWord(w, prev, next, prevCat = "") {
     const verbForm = form[1].find(([, d]) => d.includes(":"));
     const [lemma, code] = (verbForm && !afterDet ? verbForm : null) || form[1].find(([, d]) => !d.includes(":")) || form[1][0];
     const le = (await lookupPt(lemma)).entry;
-    const [es, en] = le ? meaningOf(le[1]) : ["", ""];
+    const verbal = code.includes(":"), sameKind = le ? le[1].filter((e) => (e.pos === "verb") === verbal) : [];
+    const [es, en] = le ? meaningOf(sameKind.length ? sameKind : le[1], ctx, refl) : ["", ""];
     if (code.includes(":")) {
       const [tid, i] = code.split(":");
       return { w, cat: "verb", lemma, tid, person: +i,
@@ -124,7 +165,7 @@ async function analyzeWord(w, prev, next, prevCat = "") {
     const noun = afterDet && entry[1][0].pos === "adj" && entry[1].find((x) => x.pos === "noun");
     const nx = noun && next && !GW[next] && !CONTR[next] ? await lookupPt(next) : {};
     const asNoun = noun && !(nx.entry && !nx.form && nx.entry[1][0].pos === "noun");
-    const e = asNoun ? noun : entry[1][0], [es, en] = meaningOf(asNoun ? [noun, ...entry[1].filter((x) => x !== noun)] : entry[1]);
+    const e = asNoun ? noun : entry[1][0], [es, en] = meaningOf(asNoun ? [noun, ...entry[1].filter((x) => x !== noun)] : entry[1], ctx, refl);
     if (e.pos === "verb") return { w, cat: "verb", lemma: entry[0], tag: `${g3("infinitivo", "infinitivo", "infinitive")}`, es, en, inf: true };
     const g = / f\b/.test(e.head) ? g3("feminino", "femenino", "feminine") : / m\b/.test(e.head) ? g3("masculino", "masculino", "masculine") : "";
     return { w, cat: e.pos, tag: [catName(e.pos), e.pos === "noun" ? g : ""].filter(Boolean).join(" · "), es, en };
@@ -216,12 +257,25 @@ function grammarNotes(t, text) {
 
 const CAT_COLOR = { verb: "#2e7d4f", noun: "#2b5fa8", adj: "#7a3fa0", adv: "#8a6d1f", contr: "#b5531c", art: "#666", pron: "#666", poss: "#666", prep: "#666", conj: "#666", neg: "#a33", name: "#2b5fa8" };
 
+// "se rendeu", "me levanto": the pronoun repeats the subject, so the verb has its reflexive meaning
+async function reflexiveBefore(words, i) {
+  const p = (words[i - 1] || "").toLowerCase();
+  if (p === "se") return true;
+  const person = { me: 0, te: 1, nos: 3, vos: 4 }[p];
+  if (person == null) return false;
+  const { form } = await lookupPt(words[i].toLowerCase());
+  return !!form && form[1].some(([, d]) => d.endsWith(":" + person));
+}
+async function sentenceWords(ptText, es = "", en = "") {
+  const words = ptText.match(/[\p{L}]+(?:-[\p{L}]+)*/gu) || [], ctx = es || en ? await contextOf(es, en) : null, t = [];
+  for (let i = 0; i < words.length; i++)
+    t.push(await analyzeWord(words[i], (words[i - 1] || "").toLowerCase(), (words[i + 1] || "").toLowerCase(), t[i - 1]?.cat, ctx, await reflexiveBefore(words, i)));
+  return t;
+}
 async function grammarBreakdown(ptText) {
   const words = ptText.match(/[\p{L}]+(?:-[\p{L}]+)*/gu) || [];
   if (!words.length || words.length > 40) return "";
-  const t = [];
-  for (let i = 0; i < words.length; i++)
-    t.push(await analyzeWord(words[i], (words[i - 1] || "").toLowerCase(), (words[i + 1] || "").toLowerCase(), t[i - 1]?.cat));
+  const t = await (FULL.pt === ptText ? sentenceWords(ptText, FULL.es, FULL.en) : sentenceWords(ptText));
   if (new RegExp(ARTE.source, "iu").test(ptText))   // "desta arte": here the word means "way"
     t.forEach((x, i) => { if (x.w.toLowerCase() === "arte" && /^(?:desta|dessa|doutra|outra|tal|de)$/i.test(words[i - 1] || "")) Object.assign(x, { es: "manera", en: "way" }); });
   const cols = t.map((x) => `<div class="gw" style="--c:${CAT_COLOR[x.cat] || "#999"}">

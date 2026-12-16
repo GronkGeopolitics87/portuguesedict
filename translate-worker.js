@@ -1,23 +1,56 @@
-// Sentence translation inside the page: OPUS-MT models (Helsinki-NLP, CC BY 4.0) run with
-// transformers.js + ONNX Runtime Web, on the user's device. The model files come from this site
-// (web/models/) when it has them, otherwise from Hugging Face (public copies; ~500 MB, cached by the browser).
-//   pt/es -> en : opus-mt-ROMANCE-en
-//   en -> pt/es : opus-mt-en-ROMANCE (target chosen with a >>xx<< token)
-//   pt <-> es   : direct, opus-mt-tc-big-itc-itc (Helsinki-NLP, CC BY 4.0; ONNX export by OpenVoiceOS)
+// Sentence translation inside the page: OPUS-MT models (Helsinki-NLP) run with transformers.js + ONNX Runtime Web,
+// on the user's device. No account, no outside translation service, no cost per use.
+//   pt/es -> en, pt <-> es : our copy of opus-mt-tc-bible-big-itc-deu_eng_fra_por_spa (Apache 2.0), served by this
+//                            site in pieces (mt/itc/; tools/README: "Translation models")
+//   en -> pt/es            : opus-mt-en-ROMANCE, from Hugging Face
+// Both write several versions side by side and keep the most likely one (beam.js).
 import { AutoTokenizer, AutoModelForSeq2SeqLM, Tensor, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
+import { beamSearch } from "./beam.js?v=1";
 
-env.allowLocalModels = true;   // web/models/<repo>/ first...
-env.allowRemoteModels = true;  // ...then huggingface.co/<repo>
-// Hugging Face repository of each model. The direct pt<->es one needs our converted copy (see README);
-// It is online at huggingface.co/BennyB123/portuguesedict-opus-mt-tc-big-itc-itc (if it fails, pt<->es goes through English).
-const REPO = {
-  "opus-mt-ROMANCE-en": "Xenova/opus-mt-ROMANCE-en",
-  "opus-mt-en-ROMANCE": "Xenova/opus-mt-en-ROMANCE",
-  "opus-mt-tc-big-itc-itc": "BennyB123/portuguesedict-opus-mt-tc-big-itc-itc",
-};
+env.allowLocalModels = true;
+env.allowRemoteModels = true;
+const ITC = "pd/itc";
+const REPO = { itc: ITC, "opus-mt-en-ROMANCE": "Xenova/opus-mt-en-ROMANCE" };
 env.localModelPath = new URL("./models/", self.location).pathname; // a path, not a URL: the library treats URLs as remote
 env.backends.onnx.wasm.wasmPaths = new URL("./vendor/", self.location).href;
 env.backends.onnx.wasm.numThreads = 1;
+
+// The host takes files of up to 100 MB, so the two large files of our model are stored in pieces and joined here.
+const PIECES = { encoder_model_quantized: ["enc", 3, 123503418], decoder_model_merged_quantized: ["dec", 4, 196114411] };
+const MT = new URL("./mt/itc/", self.location).href;
+const webFetch = self.fetch.bind(self);
+async function siteFetch(input, init) {
+  const url = typeof input === "string" ? input : input.url || String(input);
+  if (!url.includes("/models/" + ITC + "/")) return webFetch(input, init);
+  const name = url.split("/").pop().split("?")[0], part = PIECES[name.replace(".onnx", "")];
+  if (!part) return webFetch(MT + name + "?v=1", init);
+  const [base, n, size] = part;
+  let i = 0, reader = null;
+  const next = async () => {
+    const r = await webFetch(`${MT}${base}.${i++}?v=1`);
+    if (!r.ok) throw new Error("model piece " + r.status);
+    reader = r.body.getReader();
+  };
+  await next();
+  const body = new ReadableStream({
+    async pull(c) {
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (!done) return c.enqueue(value);
+          if (i >= n) return c.close();
+          await next();
+        }
+      } catch (e) { c.error(e); }
+    },
+  });
+  return new Response(body, { headers: { "content-length": String(size), "content-type": "application/octet-stream" } });
+}
+env.fetch = siteFetch;
+self.fetch = siteFetch;
+
+// the translators this site used before: their files (about 400 MB) are deleted from the device
+caches.open("transformers-cache").then(async (c) => { for (const k of await c.keys()) if (/opus-mt-ROMANCE-en|tc-big-itc-itc/.test(k.url)) c.delete(k); }).catch(() => {});
 
 const models = {};
 function load(name) {
@@ -47,17 +80,16 @@ function pieces(text) {
 
 // The library's Marian tokenizer splits ">>es<<" into loose characters, so the language token
 // is put in front of the encoded sentence by hand.
-async function run(name, sentences, langToken = null) {
+const BEAMS = 4;
+const tensor = (type, data, dims) => new Tensor(type, data, dims).ort_tensor;
+async function run(name, sentences, langToken) {
   const { tok, model } = await load(name);
-  const langId = langToken ? tok.get_vocab().get(langToken) : null;
-  const out = [];
+  const langId = tok.get_vocab ? tok.get_vocab().get(langToken) : null, out = [];
+  if (langId == null) throw new Error("no language token " + langToken);
   for (const s of sentences) {
-    const ids = Array.from(tok(s.trim()).input_ids.data, Number);
-    if (langId != null) ids.unshift(langId);
-    const input_ids = new Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, ids.length]);
-    const attention_mask = new Tensor("int64", new BigInt64Array(ids.length).fill(1n), [1, ids.length]);
-    const gen = await model.generate({ input_ids, attention_mask, max_new_tokens: 400 });
-    out.push(tok.batch_decode(gen, { skip_special_tokens: true })[0].trim());
+    const ids = [langId, ...Array.from(tok(s.trim()).input_ids.data, Number)];
+    const best = await beamSearch({ sessions: model.sessions, config: model.config, T: tensor, ids, beams: BEAMS });
+    out.push([...new Set(best.slice(0, BEAMS).map((b) => tok.decode(b, { skip_special_tokens: true }).trim()))]);   // the best first
   }
   return out;
 }
@@ -87,34 +119,7 @@ async function store(k, v) {
   if (db) db.transaction("t", "readwrite").objectStore("t").put(v, k);
 }
 
-// The direct Romance model ships a decoder without a key/value cache, which the library's generate()
-// cannot drive, so this greedy loop feeds the whole output so far at every step.
-const DIRECT = { es: ">>spa<<", pt: ">>por<<" };
-async function runDirect(sentences, to) {
-  const { tok, model } = await load("opus-mt-tc-big-itc-itc");
-  const enc = model.sessions.model, dec = model.sessions.decoder_model_merged;
-  const START = model.config.decoder_start_token_id, EOS = model.config.eos_token_id, PAD = model.config.pad_token_id;
-  const langId = tok.get_vocab().get(DIRECT[to]);
-  const i64 = (a) => new Tensor("int64", BigInt64Array.from(a.map(BigInt)), [1, a.length]).ort_tensor;
-  const out = [];
-  for (const s of sentences) {
-    const ids = [langId, ...Array.from(tok(s.trim()).input_ids.data, Number)];
-    const mask = i64(ids.map(() => 1));
-    const { last_hidden_state } = await enc.run({ input_ids: i64(ids), attention_mask: mask });
-    const gen = [START];
-    const limit = Math.min(400, ids.length * 3 + 10);
-    for (let step = 0; step < limit; step++) {
-      const { logits } = await dec.run({ input_ids: i64(gen), encoder_hidden_states: last_hidden_state, encoder_attention_mask: mask });
-      const V = logits.dims[2], off = (gen.length - 1) * V, d = logits.data;
-      let best = EOS, bv = -Infinity;
-      for (let v = 0; v < V; v++) if (v !== PAD && d[off + v] > bv) { bv = d[off + v]; best = v; }
-      if (best === EOS) break;
-      gen.push(best);
-    }
-    out.push(tok.decode(gen.slice(1), { skip_special_tokens: true }).trim());
-  }
-  return out;
-}
+const ITC_TO = { es: ">>spa<<", pt: ">>por<<", en: ">>eng<<" };
 
 async function translate(text, from, to) {
   const fixed = await remember(`fix|${from}>${to}|${text.trim().toLowerCase()}`);
@@ -122,26 +127,19 @@ async function translate(text, from, to) {
   const blocks = pieces(text);
   const flat = blocks.flatMap((b) => (typeof b === "string" ? [] : b.filter((s) => s.trim())));
   if (!flat.length) return { text, cached: false };
-  const keyOf = (s) => `v3|${from}>${to}|${s.trim().toLowerCase()}`;
+  const keyOf = (s) => `v5|${from}>${to}|${s.trim().toLowerCase()}`;
   const known = await Promise.all(flat.map((s) => remember(keyOf(s))));
   const todo = flat.filter((s, i) => known[i] === undefined);
-  let res = todo, via = "";
+  let res = todo;
   if (todo.length) {
-    let direct = null;
-    if (DIRECT[from] && DIRECT[to]) direct = await runDirect(res, to).catch(() => null); // pt <-> es, no English in between
-    if (direct) res = direct;
-    else {
-      if (from !== "en" && to !== "en") via = "en";
-      if (from !== "en") res = await run("opus-mt-ROMANCE-en", res);
-      if (to !== "en") res = await run("opus-mt-en-ROMANCE", res, TARGET[to]);
-    }
-    if (!via) todo.forEach((s, i) => store(keyOf(s), res[i]));
+    res = from === "en" ? await run("opus-mt-en-ROMANCE", res, TARGET[to]) : await run("itc", res, ITC_TO[to]);   // never through a third language
+    todo.forEach((s, i) => store(keyOf(s), res[i]));
   }
   let j = 0;
   const done = flat.map((s, i) => (known[i] !== undefined ? known[i] : res[j++]));
   let i = 0;
-  const out = blocks.map((b) => (typeof b === "string" ? b : b.filter((s) => s.trim()).map(() => done[i++]).join(" "))).join("");
-  return { text: out, cached: todo.length === 0, via };
+  const out = blocks.map((b) => (typeof b === "string" ? b : b.filter((s) => s.trim()).map(() => done[i++][0]).join(" "))).join("");
+  return { text: out, cached: todo.length === 0, alts: done.length === 1 ? done[0] : null };
 }
 
 let latest = 0;
@@ -154,7 +152,7 @@ self.onmessage = async ({ data }) => {
     return;
   }
   if (warm) { // load the models in the background before the first sentence
-    try { await load("opus-mt-ROMANCE-en"); if (to !== "en" || from === "en") await load("opus-mt-en-ROMANCE"); } catch {}
+    try { await load(from === "en" ? "opus-mt-en-ROMANCE" : "itc"); } catch {}
     self.postMessage({ type: "ready" });
     return;
   }
@@ -165,7 +163,7 @@ self.onmessage = async ({ data }) => {
     queue = job.catch(() => {});
     const r = await job;
     if (!r) return;
-    if (id === latest || data.always) self.postMessage({ type: "result", id, result: r.text, cached: r.cached, fixed: !!r.fixed, via: r.via || "" });
+    if (id === latest || data.always) self.postMessage({ type: "result", id, result: r.text, alts: r.alts || null, cached: r.cached, fixed: !!r.fixed, model: r.cached ? "" : from === "en" ? "en" : "itc" });
   } catch (e) {
     self.postMessage({ type: "error", id, error: String(e && e.message || e) });
   }
