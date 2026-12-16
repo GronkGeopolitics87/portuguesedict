@@ -33,7 +33,7 @@ async function fillLiterature() {
     ${L.x.map(([sen, b, form]) => {
       const bk = litBooks[b] || {};
       return `<figure class="litq">
-        <blockquote lang="pt">${mark(sen, form)}</blockquote>
+        <blockquote lang="pt" data-gl="pt">${mark(sen, form)}</blockquote>
         <div class="autotr sub" data-text="${esc(sen)}">…</div>
         <figcaption>— ${esc(bk.author || "")}, <a href="${esc(bk.url || "#")}" target="_blank" rel="noopener"><i>${esc(bk.title || b)}</i></a> (${esc(bk.year || "")})</figcaption>
       </figure>`;

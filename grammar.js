@@ -185,7 +185,7 @@ async function grammarBreakdown(ptText) {
   const cols = t.map((x) => `<div class="gw" style="--c:${CAT_COLOR[x.cat] || "#999"}">
       <div class="gw-w">${x.cat && x.cat !== "contr" && !GW[x.w.toLowerCase()] ? link(x.lemma || x.w).replace(/>[^<]*</, `>${esc(x.w)}<`) : esc(x.w)}</div>
       <div class="gw-t">${esc(x.tag || "")}</div>
-      <div class="gw-m">${x.es ? `<span>🇪🇸 ${esc(x.es)}</span>` : ""}${x.en ? `<span>🇬🇧 ${esc(x.en)}</span>` : ""}</div></div>`).join("");
+      <div class="gw-m">${x.es ? `<span data-gl="es">🇪🇸 ${esc(x.es)}</span>` : ""}${x.en ? `<span data-gl="en">🇬🇧 ${esc(x.en)}</span>` : ""}</div></div>`).join("");
   const notes = grammarNotes(t, ptText);
   return `<div class="grammar"><p class="pos" style="margin-top:18px">${es ? "Gramática, palabra por palabra" : "Grammar, word by word"}</p>
     <div class="gwrow">${cols}</div>

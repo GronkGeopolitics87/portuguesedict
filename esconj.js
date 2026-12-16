@@ -92,7 +92,7 @@ async function fillEsConj(word, entries) {
   const v = await spanishVerbFor(word, entries);
   const c = v && (await esConjugate(v));
   if (!c) { box.textContent = ""; return; }
-  box.innerHTML = `🇪🇸 En español: <b>${esc(c.inf)}</b> · gerundio <i>${esc(c.ger)}</i> · participio <i>${esc(c.part)}</i>
+  box.innerHTML = `🇪🇸 En español: <b data-gl="es">${esc(c.inf)}</b> · gerundio <i>${esc(c.ger)}</i> · participio <i>${esc(c.part)}</i>
     <span class="sub">(debajo de cada forma portuguesa, en gris, la española)</span>`;
   for (const el of document.querySelectorAll(".esf[data-id]")) {
     const f = c.t[el.dataset.id] && c.t[el.dataset.id][+el.dataset.i];
