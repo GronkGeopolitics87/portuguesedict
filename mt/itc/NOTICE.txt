@@ -1,0 +1,4 @@
+Translation model: Helsinki-NLP/opus-mt-tc-bible-big-itc-deu_eng_fra_por_spa (OPUS-MT, Language Technology Research
+Group at the University of Helsinki), Apache License 2.0 (LICENSE.txt).
+https://huggingface.co/Helsinki-NLP/opus-mt-tc-bible-big-itc-deu_eng_fra_por_spa
+Changes: converted to ONNX, quantized to 8 bits, given a tokenizer.json, and split into pieces (enc.*, dec.*).
