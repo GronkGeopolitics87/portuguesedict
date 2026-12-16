@@ -120,7 +120,7 @@ const PERFECT = {
 };
 
 // bump when the data files are rebuilt, so browsers do not keep old copies
-const DATA_V = "2026-12-16a";
+const DATA_V = "2026-12-16g";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -328,9 +328,22 @@ function flagChip([c, sub]) {
 function regionMark(r) {
   return r ? ` <small title="${esc(cname(r))}">${COUNTRY[r][0]}</small>` : "";
 }
-function esWord([w, tags]) {
-  const places = (tags || []).map((c) => ES_PLACE[c]).filter(Boolean);
-  return `<b class="esw" data-gl="es">${esc(w)}</b>${places.length ? ` <small class="sub">${places.join(" ")}</small>` : ""}`;
+// With its entry, a translation says what it is: "el preso (sustantivo)", "arrestado (adjetivo)".
+const EK_ART = { m: "el", f: "la", c: "el/la", e: "el", M: "los", F: "las" };
+const EK_NAME = { a: "adjetivo", v: "verbo", d: "adverbio", n: "sustantivo" };
+function esKind(w, e, label) {   // [article, label]
+  const ks = e && e.ek && e.ek[w] ? e.ek[w].split(",") : [];
+  const here = { noun: "n", adj: "a", verb: "v", adv: "d" }[e && e.pos];
+  const k = ks.find((x) => x[0] === here) || ks[0];
+  if (!k) return ["", ""];
+  const name = k[0] === "n" && "fe".includes(k[1] || "-") ? "sustantivo femenino" : k[0] === "n" && k[1] === "m" ? "sustantivo masculino" : EK_NAME[k[0]];
+  // "preso" is also a noun: say so under the adjective
+  const noun = here === "a" && k[0] === "a" && ks.find((x) => x[0] === "n" && x[1]);
+  return [k[0] === "n" && k[1] ? EK_ART[k[1]] : "", label ? name + (noun ? `; también sustantivo: ${EK_ART[noun[1]]} ${w}` : "") : ""];
+}
+function esWord([w, tags], e = null, label = false) {
+  const places = (tags || []).map((c) => ES_PLACE[c]).filter(Boolean), [art, kind] = esKind(w, e, label);
+  return `${art ? `<span class="esart">${art}</span> ` : ""}<b class="esw" data-gl="es">${esc(w)}</b>${kind ? ` <small class="sub">(${esc(kind)})</small>` : ""}${places.length ? ` <small class="sub">${places.join(" ")}</small>` : ""}`;
 }
 function describeForm(code) {
   if (code === "1913 spelling") return esc(LANG === "es" ? "grafía antigua (anterior a 1911)" : "old spelling (before 1911)");
@@ -365,18 +378,112 @@ function pickVoice(lang) {
   };
   return all.sort((a, b) => rank(a) - rank(b))[0] || null;
 }
-function speak(text, lang) {
-  if (!("speechSynthesis" in window)) return;
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang;
-  const v = pickVoice(lang);
-  if (v) u.voice = v;
-  // calm and natural: a touch slower than normal; the female voice a little lower, which sounds warmer
-  u.rate = 0.88;
-  u.pitch = VOICE === "f" ? 0.92 : 0.97;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+// What the read-aloud button is doing, shown next to it (loading the voice, or why it is silent)
+function sayStatus(msg) {
+  let el = $("#saynote");
+  if (!el) { el = document.createElement("div"); el.id = "saynote"; el.setAttribute("role", "status"); document.body.append(el); }
+  el.textContent = msg || ""; el.hidden = !msg;
 }
+const SAY = {
+  en: { load: (p) => `Getting the male voice… ${p}% (only the first time)`, make: "Preparing the voice…", none: "This device has no Portuguese voice. Try the male voice, which comes with the site.", err: "The voice could not be played. Try again." },
+  es: { load: (p) => `Descargando la voz masculina… ${p} % (solo la primera vez)`, make: "Preparando la voz…", none: "Este dispositivo no tiene voz en portugués. Prueba la voz masculina, que viene con la página.", err: "No se pudo reproducir la voz. Inténtalo de nuevo." },
+};
+let sayId = 0;            // the latest thing asked for; older ones are dropped
+let ttsWorker = null, audioCtx = null, audioNode = null;
+const clips = new Map();  // sound already made, to replay at once
+const deviceVoices = () => new Promise((done) => {   // the list arrives late in Chrome
+  if (speechSynthesis.getVoices().length) return done();
+  speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+  setTimeout(done, 1500);
+});
+function startTts() {
+  if (ttsWorker) return;
+  ttsWorker = new Worker("tts-worker.js?v=3", { type: "module" });
+  ttsWorker.onmessage = ({ data }) => {
+    if (data.type === "progress") { if (ttsWorker.wanted) sayStatus(data.p < 1 ? SAY[LANG].load(Math.round(data.p * 100)) : SAY[LANG].make); return; }
+    if (data.type === "audio") { ttsWorker.failed = false; clips.set(ttsWorker.keys[data.id], data); if (clips.size > 60) clips.delete(clips.keys().next().value); }
+    delete ttsWorker.keys[data.id];
+    if (data.id !== sayId) return;
+    ttsWorker.wanted = false;
+    if (data.type === "audio") playClip(data);
+    else { console.warn("voice:", data.error); ttsWorker.failed = true; if (deviceMute) { deviceMute = false; return sayStatus(SAY[LANG].err); } speakDevice(ttsWorker.last[0], ttsWorker.last[1], data.id); }   // offline: the device's voice
+  };
+  ttsWorker.onerror = () => { ttsWorker.failed = true; if (deviceMute) sayStatus(SAY[LANG].err); else if (ttsWorker.last) speakDevice(...ttsWorker.last, sayId); };
+  ttsWorker.keys = {};
+}
+function playClip({ audio, rate }) {
+  sayStatus("");
+  if (audioNode) try { audioNode.stop(); } catch { /* already over */ }
+  const buf = audioCtx.createBuffer(1, audio.length, rate);
+  buf.copyToChannel(audio, 0);
+  audioNode = audioCtx.createBufferSource();
+  audioNode.buffer = buf; audioNode.connect(audioCtx.destination); audioNode.start();
+}
+// the dictionary's own pronunciation of each word, for the site's voice ("de", "o"... are said weakly: left to the rules)
+async function knownSounds(text, region) {
+  const out = {};
+  await Promise.all([...new Set(text.toLowerCase().match(/\p{L}{3,}/gu) || [])].map(async (w) => {
+    const { entry } = await lookupPt(w).catch(() => ({}));
+    const ipa = entry && entry[0].toLowerCase() === w && entry[1].map((e) => e.ipa && e.ipa[region]).find(Boolean);
+    if (ipa && /\p{L}/u.test(ipa) && !/\s/.test(ipa.split(",")[0].trim())) out[w] = ipa.split(",")[0];
+  }));
+  return out;
+}
+async function speakDevice(text, lang, id) {
+  if (!("speechSynthesis" in window)) return sayStatus(SAY[LANG].none);
+  await deviceVoices();
+  if (id !== sayId) return;
+  const v = pickVoice(lang) || pickVoice("pt");
+  if (!v && speechSynthesis.getVoices().length) return sayStatus(SAY[LANG].none);
+  sayStatus("");
+  const go = (again) => {
+    const u = new SpeechSynthesisUtterance(text);
+    window.sayNow = u;   // kept, or the browser may discard it and go silent
+    u.lang = v ? v.lang : lang;
+    if (v) u.voice = v;
+    // calm and natural: a touch slower than normal; the female voice a little lower, which sounds warmer
+    u.rate = 0.88;
+    u.pitch = VOICE === "f" ? 0.92 : 0.97;
+    let started = false, dropped = false;
+    u.onstart = () => { started = true; };
+    // some browsers (those inside other apps) list the voices but end at once without a sound: use the site's voice
+    u.onend = () => { if (!started && !dropped && id === sayId && !siteVoice(text, lang, id, true)) sayStatus(SAY[LANG].err); };
+    u.onerror = (e) => { if (id === sayId && !/interrupted|canceled/.test(e.error)) sayStatus(SAY[LANG].err); };
+    speechSynthesis.resume();
+    speechSynthesis.speak(u);
+    // now and then a browser swallows it: once more
+    if (again) setTimeout(() => { if (!started && id === sayId && window.sayNow === u) { dropped = true; speechSynthesis.cancel(); setTimeout(() => id === sayId && go(false), 120); } }, 1500);
+  };
+  go(true);
+}
+let deviceMute = false;   // this browser's own voices make no sound
+// the voice that comes with the site; false if it can't be used
+function siteVoice(text, lang, id, mute = false) {
+  if (mute) deviceMute = true;
+  if (!window.Worker || !audioCtx || (mute && ttsWorker?.failed)) return false;
+  const k = lang + "|" + text;
+  if (clips.has(k)) { playClip(clips.get(k)); return true; }
+  startTts();
+  Object.assign(ttsWorker, { wanted: true, last: [text, lang] });
+  ttsWorker.keys[id] = k;
+  sayStatus(SAY[LANG].make);
+  knownSounds(text, lang.slice(3)).then((known) => ttsWorker.postMessage({ id, text, lang, known }));
+  return true;
+}
+function speak(text, lang) {
+  const id = ++sayId, busy = "speechSynthesis" in window && (speechSynthesis.speaking || speechSynthesis.pending);
+  if (busy) speechSynthesis.cancel();
+  if (audioNode) { try { audioNode.stop(); } catch { /* already over */ } audioNode = null; }
+  // the female voice is the device's. The male one comes with the site, unless the device has a natural male voice.
+  const own = "speechSynthesis" in window && pickVoice(lang);
+  const good = own && voiceQuality(own.name.toLowerCase()) < 2 && MALE.some((x) => own.name.toLowerCase().includes(x));
+  if (window.AudioContext) { audioCtx ||= new AudioContext(); audioCtx.resume(); }   // inside the click, or phones keep it silent
+  if (((VOICE === "m" && !good) || deviceMute) && siteVoice(text, lang, id)) return;
+  // speaking right after cancelling is what made it go silent: wait a moment
+  if (busy) setTimeout(() => id === sayId && speakDevice(text, lang, id), 120);
+  else speakDevice(text, lang, id);
+}
+if ("speechSynthesis" in window) speechSynthesis.getVoices();   // ask early: the list loads in the background
 function setVoice(g) {
   VOICE = g; localStorage.setItem("voice", g);
   document.querySelectorAll(".voicebtn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.g === g));
@@ -416,7 +523,7 @@ function header(word, entries, tab) {
   </div>`;
 }
 
-function senseHtml(s) {
+function senseHtml(s, e) {
   const chips = `<span class="chips">${s.r.map(flagChip).join("")}${s.u.map((u) => /archaic|obsolete|dated/.test(u)
     ? `<span class="chip old">⏳ ${esc(usage(u))}</span>` : `<span class="chip">${esc(usage(u))}</span>`).join("")}${(s.topics || []).map((u) => `<span class="chip">${esc(usage(u))}</span>`).join("")}</span>`;
   let main;
@@ -424,7 +531,7 @@ function senseHtml(s) {
     main = `<span class="gloss" data-gl="pt">${esc(s.g)}</span>${chips}
       <div class="autotr sub" data-text="${esc(s.g)}">…</div>`;
   } else if (LANG === "es" && s.es && s.es.length) {
-    main = `<span class="gloss">${s.es.map(esWord).join(", ")}</span>${chips}
+    main = `<span class="gloss">${s.es.map((x) => esWord(x, e)).join(", ")}</span>${chips}
       <div class="sub" style="font-size:14px">${esc(L("inEnglish"))}: <span data-gl="en">${esc(s.g)}</span></div>`;
   } else {
     main = `<span class="gloss" data-gl="en">${esc(s.g)}</span>${LANG === "es" ? ` <span class="chip">${esc(L("inEnglish"))}</span>` : ""}${chips}`;
@@ -441,8 +548,8 @@ function spanishBlock(e) {
   // no dictionary gives Spanish for this word: a direct Portuguese -> Spanish machine translation, checked
   const esm = (e.esm || []).filter((m) => !m[1]);
   if (esm.length && !(e.esg && e.esg.length) && !(e.esd && e.esd.length) && !e.s.some((s) => s.es && s.es.length)) {
-    out += `<div class="esbox"><p class="pos">${esc(L("esTrans"))}</p><p class="gloss" style="font-size:20px">${esm.map(([w]) => esWord([w, []])).join(", ")}
-      <span class="chip" title="Traducción automática directa del portugués al español (sin pasar por el inglés), comprobada traduciéndola de vuelta.">traducción automática comprobada</span></p></div>`;
+    out += `<div class="esbox"><p class="pos">${esc(L("esTrans"))}</p><p class="gloss" style="font-size:20px">${esm.map(([w]) => esWord([w, []], e, true)).join(", ")}
+      ${(e.esm || []).some((m) => m[2]) ? "" : `<span class="chip" title="Traducción automática directa del portugués al español (sin pasar por el inglés), comprobada traduciéndola de vuelta.">traducción automática comprobada</span>`}</p></div>`;
   }
   if (e.esd && e.esd.length) {
     out += `<div class="esbox"><p class="pos">${esc(L("esDefs"))}</p><ol class="senses">${e.esd.map(([g, r]) =>
@@ -450,11 +557,40 @@ function spanishBlock(e) {
   }
   if (e.esg && e.esg.length) {
     out += `<div class="esbox"><p class="pos">${esc(L("esTrans"))}</p><ul class="results">${e.esg.map(([w, tags, hint]) =>
-      `<li>${esWord([w, tags])}${hint ? ` <span class="sub" data-gl="${noteLang(hint)}">(${esc(hint)})</span>` : ""}</li>`).join("")}</ul></div>`;
+      `<li>${esWord([w, tags], e, true)}${hint ? ` <span class="sub" data-gl="${noteLang(hint)}">(${esc(hint)})</span>` : ""}</li>`).join("")}</ul></div>`;
   }
   return out;
 }
 
+// The everyday English words, where the dictionary has only a rare one (animoso: "animose") or none
+function englishBlock(e) {
+  if (!e.enx) return "";
+  const words = e.enx.map((w) => `<span data-gl="en">${esc(w)}</span>`).join(", ");
+  return LANG === "es" ? `<p class="sub">${esc(L("inEnglish"))}: ${words}</p>`
+    : `<div class="esbox"><p class="pos">English</p><p class="gloss" style="font-size:20px">${words}</p></div>`;
+}
+
+// "usual, habitual, costumeiro" came out as "habitual, habitual, habitual": when a list repeats a word, each item gets
+// its own dictionary translation (the look-alike first), and what still repeats is left out.
+async function varyList(src, out) {
+  const cut = (t) => t.replace(/[.\s]+$/, "").split(/([;,])\s*/);
+  const a = cut(src), b = cut(out), k = (t) => fold(t.trim().toLowerCase()), items = b.filter((_, i) => !(i % 2)).map(k);
+  if (items.length < 2 || new Set(items).size === items.length) return out;
+  const same = a.length === b.length, used = new Set(), keep = [];
+  for (let i = 0; i < b.length; i += 2) {
+    const w = same ? a[i].trim().toLowerCase() : "", repeated = items.filter((x) => x === k(b[i])).length > 1;
+    let t = b[i].trim();
+    if (repeated && w && !/\s/.test(w) && LANG === "es") {
+      const { entry } = await lookupPt(w).catch(() => ({}));
+      const c = entry ? entry[1].flatMap((e) => [...(e.esg || []).map((x) => x[0]), ...esAll([e]), ...(e.esm || []).filter((x) => !x[1]).map((x) => x[0])]) : [];
+      c.sort((x, y) => (k(y) === k(w)) - (k(x) === k(w)));
+      t = c.find((x) => !used.has(k(x))) || t;
+    }
+    if (used.has(k(t))) continue;
+    used.add(k(t)); keep.push((keep.length ? b[i - 1] + " " : "") + t);
+  }
+  return keep.join("");
+}
 // Fill in the automatic translations of Portuguese definitions after the page is drawn.
 async function fillAutoTranslations() {
   await fillLiterature();
@@ -463,7 +599,12 @@ async function fillAutoTranslations() {
     const text = el.dataset.text;
     el.removeAttribute("data-text");
     const res = await translate(text, "pt", LANG, true);
-    if (res.type === "result") el.innerHTML = `<span data-gl="${LANG}">${esc(res.result)}</span> <span class="chip">${esc(L("autoTr"))}</span>`;
+    // a word on its own is easily mistaken (aceso -> "acceso"): shown only if it translates back to the same word
+    if (el.dataset.word && res.type === "result" && fold((await translate(res.result, LANG, "pt", true)).result || "").replace(/[^a-z -]/g, "") !== fold(text)) {
+      el.parentNode.textContent = "Todavía no tenemos una traducción segura al español de esta palabra. Mira su significado abajo.";
+      continue;
+    }
+    if (res.type === "result") el.innerHTML = `<span data-gl="${LANG}">${esc(await varyList(text, res.result))}</span> <span class="chip">${esc(L("autoTr"))}</span>`;
     else el.textContent = "";
   }
 }
@@ -472,6 +613,12 @@ async function fillAutoTranslations() {
 // Elements marked data-gl="es|en|pt" get their links as soon as they are drawn (see the observer below).
 // A short translation with its own page is linked whole ("to hate"); otherwise each word is. A word the
 // dictionary lacks is shown by its base form or translated live, so no link leads nowhere.
+// Swear words and slurs in translations are shown with ** (n**ger, f**k); the entries and their links stay.
+const SWEAR = /(?<!\p{L})(?:nigg(?:er|a)s?|(?:mother)?fuck(?:er|ers|ed|ing|s)?|shit(?:s|ty|ter|ting|head)?|bullshit|cunts?|faggots?|fags?|whores?|bitch(?:es|y)?|assholes?|arseholes?|cocksuckers?|dickheads?|twats?|wankers?|putas?|putos?|hijoputa|mierdas?|coños?|joder|jodid[oa]s?|cabr[oó]n(?:a|es)?|maric[oó]n(?:es)?|pendej[oa]s?|follar|pollas?|vergas?|chingar|chingad[oa]s?|gilipollas)(?!\p{L})/giu;
+const mask = (t) => t.replace(SWEAR, (w) => {
+  const i = /^motherf/i.test(w) ? 7 : /^bullsh/i.test(w) ? 5 : /^(?:hijo|gili)/i.test(w) ? 5 : 1;
+  return w.slice(0, i) + "**" + w.slice(i + 2);
+});
 const glHref = (w, lang) => `#/${lang}/${encodeURIComponent(w)}`;
 const GL_WORD = /(\p{L}+(?:['’-]\p{L}+)*)/u;
 async function linkPiece(text, lang) {
@@ -480,9 +627,9 @@ async function linkPiece(text, lang) {
   if (lang !== "pt" && n && n <= 4 && GL_WORD.test(core)) {
     const lo = core.toLowerCase();
     if (n === 1 || (await (lang === "es" ? lookupEs(lo) : lookupEn(lo)).catch(() => null)))
-      if (!/[^\p{L}\s'’-]/u.test(core)) return `${esc(pre)}<a class="gl" href="${glHref(lo, lang)}">${esc(core)}</a>${esc(post)}`;
+      if (!/[^\p{L}\s'’-]/u.test(core)) return `${esc(pre)}<a class="gl" href="${glHref(lo, lang)}">${esc(mask(core))}</a>${esc(post)}`;
   }
-  return text.split(GL_WORD).map((w, i) => (i % 2 ? `<a class="gl w" href="${glHref(w.toLowerCase(), lang)}">${esc(w)}</a>` : esc(w))).join("");
+  return text.split(GL_WORD).map((w, i) => (i % 2 ? `<a class="gl w" href="${glHref(w.toLowerCase(), lang)}">${esc(mask(w))}</a>` : esc(w))).join("");
 }
 function linkTranslations() {
   document.querySelectorAll("#app [data-gl]").forEach(async (el) => {
@@ -490,9 +637,10 @@ function linkTranslations() {
     el.removeAttribute("data-gl");
     while (walk.nextNode()) if (!walk.currentNode.parentElement.closest("a, button, .chip")) nodes.push(walk.currentNode);
     for (const node of nodes) {
-      const text = node.data;
+      const text = node.data, shown = lang === "pt" ? text : mask(text);
+      if (shown !== text) node.data = shown;   // at once, before the links are ready
       const html = (await Promise.all(text.split(/([();,:/])/).map((p, i) => (i % 2 ? esc(p) : linkPiece(p, lang))))).join("");
-      if (!node.parentNode || node.data !== text) continue;   // redrawn meanwhile
+      if (!node.parentNode || node.data !== shown) continue;   // redrawn meanwhile
       const t = document.createElement("template");
       t.innerHTML = html;
       node.replaceWith(t.content);
@@ -563,16 +711,16 @@ function dictView(word, entries, notice) {
     <p class="pos">${esc(POS[LANG][e.pos] || e.pos)}</p>
     <div class="head">${esc(e.head)}</div>
     ${e.see ? `<div class="notice">≈ ${e.see.map(link).join(", ")} <span class="sub">(${esc(L("seeSyn"))})</span></div>` : ""}
-    ${spanishBlock(e)}
-    <ol class="senses">${e.s.map(senseHtml).join("")}</ol>
+    ${spanishBlock(e)}${englishBlock(e)}
+    <ol class="senses">${e.s.map((s) => senseHtml(s, e)).join("")}</ol>
     ${e.syn.length ? `<div class="links">${esc(L("syn"))}: ${e.syn.map(link).join(", ")}</div>` : ""}
     ${e.rel.length ? `<div class="links">${esc(L("rel"))}: ${e.rel.map(link).join(", ")}</div>` : ""}
     ${e.conj ? `<div class="links"><a href="#/conj/${encodeURIComponent(word)}">${esc(L("seeConj", word))}</a></div>` : ""}
-    ${e.ety ? `<p class="ety"><b>${esc(L("origin"))}</b> ${esc(e.ety)}</p>` : ""}
+    ${e.ety ? `<p class="ety"><b>${esc(L("origin"))}</b> ${esc(mask(e.ety))}</p>` : ""}
   </div>`).join("");
   // no Spanish from the dictionary: a direct Portuguese -> Spanish machine translation of the word (no English)
   const noEs = LANG === "es" && !anyEs ? `<div class="notice">${esc(L("noEs"))}
-    <div class="autotr" data-text="${esc(word)}" style="margin-top:6px;font-size:17px">…</div></div>` : "";
+    <div class="autotr" data-word="1" data-text="${esc(word)}" style="margin-top:6px;font-size:17px">…</div></div>` : "";
   return (notice || "") + header(word, entries, "dict") + noEs + blocks + litPlaceholder(word);
 }
 
@@ -703,11 +851,114 @@ function translateRaw(text, from, to, always = false) {
   setTimeout(() => { if (waiting[id] && !loadingMsg) document.querySelectorAll(".trstatus").forEach((el) => (el.textContent = L("trPreparing"))); }, 700);
   return new Promise((resolve) => { waiting[id] = resolve; worker.postMessage({ id, text, from, to, always }); });
 }
+// The model mixes up a few look-alike nouns ("as casas" -> "las cajas"). When the dictionary's Spanish for a noun is
+// missing from the result and a word spelled almost like it is there, which is not a translation of it, it is put right.
+const esPlural = (w) => (/[aeiouáéó]$/.test(w) ? w + "s" : /z$/.test(w) ? w.slice(0, -1) + "ces" : /s$/.test(w) ? w : w.replace(/ón$/, "on").replace(/ín$/, "in") + "es");
+async function nounSpanish(w) {   // [lemma, plural?, Spanish words] of a Portuguese noun
+  const { entry, form } = await lookupPt(w);
+  const tries = [...(entry ? [[entry[0], false]] : []), ...(form ? form[1].filter((f) => /plural/.test(f[1])).map((f) => [f[0], true]) : [])];
+  for (const [l, plural] of tries) {
+    const e = ((await lookupPt(l)).entry || [, []])[1].filter((x) => x.pos === "noun");
+    const out = e.flatMap((x) => [...(x.esg || []).map((t) => t[0]), ...(x.esd || []).map((d) => d[0].replace(/\.$/, "").toLowerCase()),
+      ...x.s.flatMap((s) => (s.es || []).map((t) => t[0])), ...(x.esm || []).filter((m) => !m[1]).map((m) => m[0])]).filter((t) => /^\p{L}+$/u.test(t));
+    if (out.length) return [l, plural, [...new Set(out)]];
+  }
+  return null;
+}
+const editDist = (a, b) => {
+  let row = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) { const r = [i]; for (let j = 1; j <= b.length; j++) r[j] = Math.min(row[j] + 1, r[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1])); row = r; }
+  return row[b.length];
+};
+async function fixNouns(src, res) {
+  if (!res || res.type !== "result" || typeof res.result !== "string") return;
+  for (const w of new Set((src.match(/\p{L}{4,}/gu) || []).map((x) => x.toLowerCase()))) {
+    const n = await nounSpanish(w);
+    if (!n) continue;
+    const want = n[2].map((t) => (n[1] ? esPlural(t) : t)), words = res.result.match(/\p{L}+/gu) || [];
+    if (words.some((x) => n[2].some((t) => fold(x).startsWith(fold(t).slice(0, -1))))) continue;
+    for (const x of words) {
+      const lo = x.toLowerCase(), good = want.find((t) => t.length === lo.length && editDist(t, lo) === 1);
+      if (!good || src.toLowerCase().includes(lo)) continue;
+      const back = [...((await lookupEs(lo)) || []), ...((await lookupEs(lo.replace(/s$/, ""))) || [])].map((h) => h[0]);
+      if (!back.length || back.includes(n[0])) continue;   // a real Spanish word that means something else
+      res.result = res.result.replace(new RegExp(`(?<!\\p{L})${x}(?!\\p{L})`, "u"), x[0] === lo[0] ? good : good[0].toUpperCase() + good.slice(1));
+      break;
+    }
+  }
+}
+// "De" + adjective as a cause: "já foge de medroso", "caiu de cansado" (= de tão cansado). The model loses the meaning
+// ("cayó cansado"), so this part is put together from the dictionary: "de tan miedoso", "from being so fearful".
+const CAUSE = Object.fromEntries(`afrontado afrentado offended|medroso miedoso fearful|cansado cansado tired|apressado apresurado hurried|covarde cobarde cowardly|assustado asustado frightened
+|contente contento happy|envergonhado avergonzado ashamed|triste triste sad|preocupado preocupado worried|feliz feliz happy|nervoso nervioso nervous|doente enfermo ill|bêbado borracho drunk|bêbedo borracho drunk
+|velho viejo old|gordo gordo fat|magro flaco thin|zangado enfadado angry|orgulhoso orgulloso proud|ciumento celoso jealous|invejoso envidioso envious|louco loco crazy|faminto hambriento hungry|curioso curioso curious
+|teimoso terco stubborn|furioso furioso furious|desesperado desesperado desperate|aflito afligido distressed|espantado asombrado astonished|admirado admirado amazed|confuso confundido confused|molhado mojado wet
+|quente caliente hot|frio frío cold|bonito bonito beautiful|lindo lindo beautiful|emocionado emocionado moved|irritado irritado irritated|aborrecido aburrido bored|ansioso ansioso anxious|exausto agotado exhausted
+|fraco débil weak|forte fuerte strong|pobre pobre poor|rico rico rich|ocupado ocupado busy|distraído distraído distracted|apaixonado enamorado in_love|alegre alegre cheerful|pálido pálido pale|pesado pesado heavy|tímido tímido shy
+|fatigado fatigado weary|enojado asqueado disgusted|enfraquecido debilitado weakened|desgostoso disgustado upset|temeroso temeroso fearful|vergonhoso vergonzoso ashamed|ferido herido hurt|perturbado perturbado disturbed`
+  .split("|").map((x) => { const [p, s, e] = x.trim().split(" "); return [p, [s, e.replace("_", " ")]]; }));
+// the adjective as listed (-o, singular), and its gender and number
+async function adjBase(w) {
+  const lo = w.toLowerCase(), pl = /s$/.test(lo), sing = lo.replace(/s$/, "");
+  for (const b of [...new Set([lo, sing, sing.replace(/a$/, "o"), sing.replace(/a$/, "")])]) {
+    if (b.length < 3) continue;
+    const t = CAUSE[b], { entry } = t ? {} : await lookupPt(b);
+    const adj = entry && entry[1].find((e) => e.pos === "adj");
+    if (t || (adj && !entry[1].some((e) => e.pos === "noun"))) return { b, t, adj, pl, fem: sing !== b && /a$/.test(sing) };
+  }
+  return null;
+}
+const inflectEs = (w, fem, pl) => { const f = fem ? w.replace(/o$/, "a") : w; return pl ? f.replace(/z$/, "c") + (/[aeiou]$/.test(f) ? "s" : "es") : f; };
+const NOT_CAUSE = /^(?:nada|algo|tanto|tão|mais|menos|pouco|muito|que|quê|cheio|cheia|tudo|cor|cara|ar|ares|jeito|aspecto|aspeto|fama|feitio|coisa|coisas|voz|olhar|papel|gesto|vida|traje|roupa|terra|anos|annos|tempo|grupo|bando|gente|dia|dias|casa|capaz|digno|antes|depois|além|perto|longe|dentro|fora|apesar|apezar|em)$/i;
+const TAKES_DE = /^(?:chamar|tratar|apelidar|xingar|acusar|fazer|fingir|vestir|fantasiar|passar|servir|gostar|precisar|disfarçar|mascarar|ser|ter|haver|deixar|trabalhar)$/;
+async function causeIn(text) {
+  const re = /(\p{L}+),?\s+(de\s+(?:tão\s+)?(\p{L}{4,})(?:\s+e\s+(?:de\s+)?(?:tão\s+)?(\p{L}{4,}))?)(?=\s*(?:[.,;:!?…)»"\n]|$))/giu;
+  for (const m of text.matchAll(re)) {
+    if (NOT_CAUSE.test(m[1])) continue;
+    const prev = await lookupPt(m[1].toLowerCase());
+    const lemmas = [...(prev.form ? prev.form[1].map((f) => f[0]) : []), ...(prev.entry ? [prev.entry[0]] : [])];
+    if (lemmas.some((l) => TAKES_DE.test(l))) continue;
+    // "chamou o amigo de covarde": what someone is called, not a cause
+    let named = false;
+    for (const w of (text.slice(0, m.index).split(/[.;:!?]/).pop().match(/\p{L}+/gu) || []).slice(-5)) {
+      const x = await lookupPt(w.toLowerCase());
+      if ([...(x.form ? x.form[1].map((f) => f[0]) : []), w.toLowerCase()].some((l) => /^(?:chamar|tratar|apelidar|xingar|acusar|vestir|fantasiar|disfarçar)$/.test(l))) named = true;
+    }
+    if (named) continue;
+    const adjs = [await adjBase(m[3]), ...(m[4] ? [await adjBase(m[4])] : [])];
+    if (adjs.some((a) => !a)) continue;
+    const pos = prev.entry ? prev.entry[1].map((e) => e.pos) : [];
+    const verbal = prev.form || pos.includes("verb") || pos.includes("adj") || pos.includes("adv") || pos.includes("pron");
+    if (!verbal && !adjs[0].t) continue;                         // "bosques de encantados": a plain noun phrase
+    const es = [], en = [];
+    for (const a of adjs) {
+      const s = a.t ? a.t[0] : a.adj && esAll([a.adj])[0], g = a.t ? a.t[1] : a.adj && ((a.adj.enx || [])[0] || (a.adj.s.find((x) => !x.pt) || { g: "" }).g.split(/[;,(]/)[0].trim());
+      if (!s || !g) return null;
+      es.push(inflectEs(s, a.fem, a.pl)); en.push(g);
+    }
+    const head = text.slice(0, m.index + m[1].length), after = text.slice(m.index + m[0].length), punct = (after.match(/^\s*([.,;:!?…]*)/) || ["", ""])[1];
+    if (!/\s/.test(head.trim()) && !verbal) continue;
+    return { head, phrase: m[2], sep: /^[^\s]+,/.test(m[0]) ? "," : "", es, en, punct, rest: after.replace(/^\s*[.,;:!?…]*/, "") };
+  }
+  return null;
+}
 // Portuguese text is modernised first (Camões, older books), so the model sees words it knows.
 async function translate(text, from, to, always = false) {
   if (from !== "pt") return fixLeaks(text, await translateRaw(text, from, to, always), from, to);
   const { text: modern, changes } = await modernizeWithNotes(text);
+  const c = await causeIn(modern);
+  if (c) {   // "foge de medroso": the clause, then the cause built from the dictionary, then whatever follows
+    const a = await translate(c.head + ".", from, to, always);
+    if (a.type !== "result") return a;
+    let out = a.result.replace(/[\s.]+$/, "") + c.sep + (to === "es" ? " de tan " + c.es.join(" y ") : " from being so " + c.en.join(" and ")) + c.punct;
+    if (/\p{L}/u.test(c.rest)) {
+      const b = await translate(c.rest.trim(), from, to, always);
+      if (b.type === "result") out += " " + (/[,;:]/.test(c.punct) && !/^I\b/.test(b.result) ? b.result[0].toLowerCase() + b.result.slice(1) : b.result);
+    }
+    return { ...a, result: out, modern: modern !== text ? modern : null, archaic: changes };
+  }
   const res = await fixLeaks(modern, await translateRaw(modern, from, to, always), from, to);
+  if (to === "es") await fixNouns(modern, res);
   return { ...res, modern: modern !== text ? modern : null, archaic: changes };
 }
 // Portuguese <-> Spanish through English (when the direct model is not available) can leave English words
@@ -800,6 +1051,8 @@ const QUER_TER = { quero: "tenho", queres: "tens", quer: "tem", queremos: "temos
   quiseram: "tiveram", quiser: "tiver", queira: "tenha" };
 const OBJ = { lhe: "contra ele", lhes: "contra eles", te: "contra ti", vos: "contra vós", me: "contra mim", o: "contra ele", a: "contra ela" };
 const QV = "(quero|queres|quer|queremos|quereis|querem|queria|querias|queríamos|queriam|quis|quisemos|quiseram|quiser|queira)";
+const ARTE_NOW = { "desta arte": "desta maneira", "dessa arte": "dessa maneira", "doutra arte": "de outra maneira", "de outra arte": "de outra maneira", "de tal arte": "de tal maneira", "de arte que": "de maneira que" };
+const ARTE = /(^|[.,;:!?"«“(\n]\s*|(?<!\p{L})(?:e|que|foi|é|se|lhe|assim|mas|porque|quando|não|já|enfim|(?!gost|precis|trat|fal|viv)\p{L}+(?:ou|ava|ia|eu|iu|am|ando|endo|indo))\s+)(desta\s+arte|dessa\s+arte|doutra\s+arte|de\s+outra\s+arte|de\s+tal\s+arte|de\s+arte\s+que)(?!\p{L})/giu;
 const IDIOMS = [
   // "assaz de mal lhe quero" / "muito mal lhe quero" -> "tenho muito rancor dele"
   [new RegExp(`\\b(?:(assaz|muito|tanto|tão)\\s+(?:de\\s+)?)?mal\\s+(lhes?|te|vos|me)\\s+${QV}\\b`, "giu"),
@@ -812,6 +1065,8 @@ const IDIOMS = [
   // "querer mal a X"
   [/\bquerer\s+mal\s+a\b/giu, "ter ressentimento contra"],
   [/\bassaz\s+de\b/giu, "muito"],
+  // "desta arte" (= destarte) in old books: "in this way". After a noun it can be a real art ("os segredos desta arte").
+  [ARTE, (m, before, how) => (before || "") + ARTE_NOW[how.toLowerCase().replace(/\s+/g, " ")].replace(/^d/, (d) => (how[0] === "D" ? "D" : d))],
 ];
 // Single words of Camões' Portuguese and other old texts, with their modern form.
 const ARCHAIC = {
@@ -829,6 +1084,7 @@ const ARCHAIC = {
   "hi": "aí", "ũ": "um", "porém": "porém", "eis": "eis", "soíam": "costumavam", "soía": "costumava", "sói": "costuma",
 };
 // Returns the modern wording and the list of changes [old, modern] (shown as archaic words to the reader).
+const GW_DET = /(?<!\p{L})(?:[oa]s?|uns|umas?|um|nos?|nas?|dos?|das?|aos?|às?|meus?|minhas?|seus?|suas?|teus?|tuas?)\s+$/iu;
 async function modernizeWithNotes(text) {
   let t = text;
   const changes = [];
@@ -839,6 +1095,14 @@ async function modernizeWithNotes(text) {
   });
   // word by word: known archaic words, then words the dictionary only knows under an older spelling
   // (only spelling changes: an unknown inflected word is left alone rather than turned into its infinitive)
+  // "colos incêndios": "com os", joined as in old texts ("colos" = laps never stands right before a noun)
+  for (const m of t.matchAll(/(?<!\p{L})(colos?|colas?)\s+(\p{L}{3,})/giu)) {
+    const n = await lookupPt(m[2].toLowerCase()), old = n.entry || n.form ? n : (await lookupOld(m[2].toLowerCase())) || {};
+    const base = old.entry || (old.form && (await lookupPt(old.form[1][0][0])).entry);
+    const plural = /s$/i.test(m[1]), to = { colo: "com o", cola: "com a", colos: "com os", colas: "com as" }[m[1].toLowerCase()];
+    if (!base || base[1][0].pos !== "noun" || plural !== /s$/i.test(m[2]) || GW_DET.test(t.slice(0, m.index))) continue;
+    t = t.replace(m[0], `${to} ${m[2]}`); changes.push([m[1], to]);
+  }
   const parts = t.split(/([\p{L}'’-]+)/u);
   for (let i = 1; i < parts.length; i += 2) {
     const w = parts[i], lo = w.toLowerCase().replace("’", "'");
@@ -881,19 +1145,26 @@ async function sentenceView(q, lang = null) {
   const name = (l) => LNAME[l]();
   app.innerHTML = `<div class="card">
     <p class="pos">${esc(name(from))} → ${esc(name(to))} <span class="trstatus sub"></span></p>
-    <div class="sub" style="font-size:17px"><span data-gl="${from}">${esc(q)}</span> ${from === "pt" ? `<button class="say" type="button" id="snSay">▶ ${esc(L("listen"))}</button>` : ""}</div>
+    <div class="sub" style="font-size:17px"><span data-gl="${from}">${esc(q)}</span> </div>
     <div class="trhero" id="snOut">…</div>
     <div id="snOther" class="sub" style="font-size:15px"></div>
+    <div class="pron" id="snSay" hidden>${["BR", "PT"].map((c) => `<button class="say" type="button" data-c="pt-${c}" aria-label="${esc(L("listen"))}, ${esc(cname(c))}">${COUNTRY[c][0]} ▶ ${esc(L("listen"))}</button>`).join("")}
+      <span class="voices" role="group" aria-label="${esc(L("voice"))}">${esc(L("voice"))}:
+        <button class="say voicebtn" type="button" data-g="f" aria-pressed="${VOICE === "f"}" onclick="setVoice('f')">♀ ${esc(L("female"))}</button>
+        <button class="say voicebtn" type="button" data-g="m" aria-pressed="${VOICE === "m"}" onclick="setVoice('m')">♂ ${esc(L("male"))}</button></span></div>
     <p id="snNote" class="note"></p>
     <div id="snGrammar"></div>
+    <div id="snFull"></div>
     <p class="sub" style="margin-top:16px;font-size:14px"><a href="#/tr/${encodeURIComponent(q)}">✎ ${esc(es ? "Corregir esta traducción o pegar un texto largo" : "Fix this translation or paste a long text")}</a></p></div>`;
-  if ($("#snSay")) $("#snSay").onclick = () => speak(q, "pt-BR");
+  $("#snSay").onclick = (ev) => { const b = ev.target.closest("[data-c]"); if (b && FULL.pt) speak(FULL.pt, b.dataset.c); };
+  $("#snSay").hidden = from !== "pt";   // a Spanish or English sentence: once its Portuguese is ready
   // the grammar only needs the dictionary: show it at once, while the translator loads
-  if (from === "pt") grammarBreakdown(q).then((h) => { if ($("#snGrammar") && $("#q").value.trim() === q) $("#snGrammar").innerHTML = h; });
+  for (const k of ["pt", "es", "en"]) FULL[k] = k === from ? q : "";
+  if (from === "pt") grammarBreakdown(q).then((h) => { if ($("#snGrammar") && $("#q").value.trim() === q) { $("#snGrammar").innerHTML = h; drawFull(); } });
   const res = await translate(q, from, to, true);
   if (!$("#snOut") || $("#q").value.trim() !== q) return;   // another search since
   $("#snOut").textContent = res.type === "result" ? res.result : res.error;
-  if (res.type === "result") $("#snOut").dataset.gl = to;
+  if (res.type === "result") { $("#snOut").dataset.gl = to; FULL[to] = res.result; $("#snSay").hidden = false; drawFull(); }
   // a lone word gives the model little to go on: translate it back, and say so when it does not return
   if (lang && from !== "pt" && res.type === "result" && !/\s/.test(q)) translate(res.result, "pt", from, true).then((b) => {
     if ($("#snNote") && $("#q").value.trim() === q && fold(b.result || "").replace(/[^a-z ]/g, "") !== fold(q))
@@ -906,11 +1177,13 @@ async function sentenceView(q, lang = null) {
     const h = await grammarBreakdown(res.result);
     if ($("#snGrammar") && $("#q").value.trim() === q) $("#snGrammar").innerHTML = h;
   }
-  // the same sentence in the third language, smaller (Portuguese -> Spanish and English)
-  if (from === "pt") {
-    const third = otherLang();
-    const r2 = await translate(q, "pt", third, true);
-    if (r2.type === "result" && $("#snOther") && $("#q").value.trim() === q) $("#snOther").innerHTML = `${third === "en" ? "🇬🇧" : "🇪🇸"} <span data-gl="${third}">${esc(r2.result)}</span>`;
+  // the same sentence in the third language, smaller
+  if (res.type === "result") {
+    const third = ["es", "en"].find((l) => l !== from && l !== to), r2 = await translate(FULL.pt, "pt", third, true);
+    if (r2.type === "result" && $("#snOther") && $("#q").value.trim() === q) {
+      if (from === "pt") $("#snOther").innerHTML = `${third === "en" ? "🇬🇧" : "🇪🇸"} <span data-gl="${third}">${esc(r2.result)}</span>`;
+      FULL[third] = r2.result; drawFull();
+    }
   }
 }
 

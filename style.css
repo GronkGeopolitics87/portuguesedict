@@ -226,3 +226,19 @@ table.conj td .v small { font-size: 11px; margin-left: 3px; }
 a.gl { color: inherit; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 a.gl.w { text-decoration-style: dotted; text-decoration-thickness: 1px; text-decoration-color: rgba(128,128,128,.55); }
 a.gl:hover, a.gl:focus-visible { color: var(--accent); text-decoration-color: currentColor; text-decoration-style: solid; }
+
+.ghead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.ghead .pos { margin: 0; }
+.glang { display: inline-flex; border-radius: 999px; background: var(--chip); padding: 2px; }
+.glang button { border: 0; background: none; color: inherit; font: inherit; font-size: 13px; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+.glang button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.gfull { margin-top: 18px; padding: 14px 16px; border-radius: 10px; background: var(--accent-soft); }
+.gfull p { margin: 6px 0; }
+.gfull p > b.sub { display: inline-block; min-width: 84px; font-size: 13px; }
+.gfull p > span { font-size: 18px; }
+
+#saynote { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 999px;
+  background: #1f2a25; color: #fff; font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); z-index: 50; }
+#saynote[hidden] { display: none; }
+
+.esart { color: var(--muted, #6b7a72); font-weight: 400; }

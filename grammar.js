@@ -44,13 +44,23 @@ const CONTR = {
   "àquele": [["a", "aquele"], "a aquel", "to that"], "àquela": [["a", "aquela"], "a aquella", "to that"],
   daqui: [["de", "aqui"], "de aquí", "from here"], dali: [["de", "ali"], "de allí", "from there"], "daí": [["de", "aí"], "de ahí", "from there"],
 };
-const CAT = {
-  verb: ["verbo", "verb"], noun: ["sustantivo", "noun"], adj: ["adjetivo", "adjective"], adv: ["adverbio", "adverb"],
-  art: ["artículo", "article"], pron: ["pronombre", "pronoun"], poss: ["posesivo", "possessive"], prep: ["preposición", "preposition"],
-  conj: ["conjunción", "conjunction"], neg: ["negación", "negation"], contr: ["contracción", "contraction"], name: ["nombre propio", "name"],
+const CAT = {   // Portuguese, Spanish, English
+  verb: ["verbo", "verbo", "verb"], noun: ["substantivo", "sustantivo", "noun"], adj: ["adjetivo", "adjetivo", "adjective"], adv: ["advérbio", "adverbio", "adverb"],
+  art: ["artigo", "artículo", "article"], pron: ["pronome", "pronombre", "pronoun"], poss: ["possessivo", "posesivo", "possessive"], prep: ["preposição", "preposición", "preposition"],
+  conj: ["conjunção", "conjunción", "conjunction"], neg: ["negação", "negación", "negation"], contr: ["contração", "contracción", "contraction"], name: ["nome próprio", "nombre propio", "proper noun"],
+  intj: ["interjeição", "interjección", "interjection"], num: ["numeral", "numeral", "number"], phrase: ["expressão", "expresión", "phrase"],
 };
-const ES = () => LANG === "es";
-const catName = (c) => (CAT[c] || [c, c])[ES() ? 0 : 1];
+// The grammar section is in Portuguese (we are here to learn it); buttons change it to Spanish or English.
+let GRAM = ["es", "en"].includes(localStorage.getItem("gramLang")) ? localStorage.getItem("gramLang") : "pt";
+const g3 = (pt, es, en) => ({ pt, es, en })[GRAM];
+const catName = (c) => (CAT[c] ? g3(...CAT[c]) : c);
+const TENSE_PT = { ind_pres: "Presente", ind_pret: "Pretérito perfeito", ind_impf: "Pretérito imperfeito", ind_plup: "Mais-que-perfeito",
+  ind_fut: "Futuro do presente", cond: "Futuro do pretérito (condicional)", sub_pres: "Presente do subjuntivo", sub_impf: "Imperfeito do subjuntivo",
+  sub_fut: "Futuro do subjuntivo", imp_aff: "Imperativo afirmativo", imp_neg: "Imperativo negativo", pers_inf: "Infinitivo pessoal" };
+const gTense = (id) => (GRAM === "pt" ? TENSE_PT[id] : TENSE[GRAM][id]) || id;
+const PERSON = { pt: ["eu", "tu", "ele/ela/você", "nós", "vós", "eles/elas/vocês"], es: ["yo", "tú", "él/ella/usted", "nosotros", "vosotros", "ellos/ellas/ustedes"],
+  en: ["I", "you", "he/she/you", "we", "you (pl.)", "they/you (pl.)"] };
+const gPerson = (i) => PERSON[GRAM][i];
 
 // Spanish and English of a dictionary word (first direct Spanish; first English gloss head)
 function meaningOf(ents) {
@@ -60,8 +70,6 @@ function meaningOf(ents) {
   const en = g.replace(/\s*\(.*$/, "").split(/[;,:]/)[0].trim();
   return [es, en];
 }
-const PERSON_ES = ["yo", "tú", "él/ella/usted", "nosotros", "vosotros", "ellos/ellas/ustedes"];
-const PERSON_EN = ["I", "you", "he/she/you", "we", "you (pl.)", "they/you (pl.)"];
 
 async function analyzeWord(w, prev, next, prevCat = "") {
   const lo = w.toLowerCase();
@@ -105,71 +113,104 @@ async function analyzeWord(w, prev, next, prevCat = "") {
     if (code.includes(":")) {
       const [tid, i] = code.split(":");
       return { w, cat: "verb", lemma, tid, person: +i,
-        tag: `${lemma} · ${tense(tid)} · ${ES() ? PERSON_ES[+i] : PERSON_EN[+i]}`, es, en };
+        tag: `${lemma} · ${gTense(tid)} · ${gPerson(+i)}`, es, en };
     }
     const pl = /plural/.test(code), fem = /feminine/.test(code);
     const pos = le && le[1][0].pos;
-    return { w, cat: pos || "noun", lemma, tag: `${lemma} · ${[fem ? (ES() ? "femenino" : "feminine") : "", pl ? "plural" : ""].filter(Boolean).join(", ") || catName(pos || "noun")}`, es, en };
+    return { w, cat: pos || "noun", lemma, tag: `${lemma} · ${[fem ? g3("feminino", "femenino", "feminine") : "", pl ? "plural" : ""].filter(Boolean).join(", ") || catName(pos || "noun")}`, es, en };
   }
   if (entry) {
-    const e = entry[1][0], [es, en] = meaningOf(entry[1]);
-    if (e.pos === "verb") return { w, cat: "verb", lemma: entry[0], tag: `${ES() ? "infinitivo" : "infinitive"}`, es, en, inf: true };
-    const g = / f\b/.test(e.head) ? (ES() ? "femenino" : "feminine") : / m\b/.test(e.head) ? (ES() ? "masculino" : "masculine") : "";
+    // "o gigante caiu": after an article, with no noun following, it is the noun ("o grande homem" stays an adjective)
+    const noun = afterDet && entry[1][0].pos === "adj" && entry[1].find((x) => x.pos === "noun");
+    const nx = noun && next && !GW[next] && !CONTR[next] ? await lookupPt(next) : {};
+    const asNoun = noun && !(nx.entry && !nx.form && nx.entry[1][0].pos === "noun");
+    const e = asNoun ? noun : entry[1][0], [es, en] = meaningOf(asNoun ? [noun, ...entry[1].filter((x) => x !== noun)] : entry[1]);
+    if (e.pos === "verb") return { w, cat: "verb", lemma: entry[0], tag: `${g3("infinitivo", "infinitivo", "infinitive")}`, es, en, inf: true };
+    const g = / f\b/.test(e.head) ? g3("feminino", "femenino", "feminine") : / m\b/.test(e.head) ? g3("masculino", "masculino", "masculine") : "";
     return { w, cat: e.pos, tag: [catName(e.pos), e.pos === "noun" ? g : ""].filter(Boolean).join(" · "), es, en };
   }
   return { w, cat: "", tag: "", es: "", en: "" };
 }
 
-// notes on the sentence's structure: [title, explanation]
+// notes on the sentence's structure: [title, explanation], in Portuguese, Spanish and English
 function grammarNotes(t, text) {
-  const es = ES(), notes = [], lo = text.toLowerCase();
+  const notes = [], lo = text.toLowerCase();
+  const add = (pt, es, en) => notes.push(g3(pt, es, en));
   const verbs = t.filter((x) => x.cat === "verb");
-  const firstContent = t.find((x) => !["neg", "adv", "conj"].includes(x.cat));
-  if (firstContent && firstContent.cat === "verb" && firstContent.tid && !/^imp/.test(firstContent.tid))
-    notes.push(es ? ["Sujeto omitido", `Como en español, el portugués puede omitir el sujeto: «${firstContent.w}» ya dice quién (${PERSON_ES[firstContent.person]}). En inglés hay que decirlo siempre.`]
-      : ["Subject left out", `Portuguese (like Spanish) can drop the subject: «${firstContent.w}» already shows who (${PERSON_EN[firstContent.person]}). English must say it.`]);
+  const first = t.find((x) => !["neg", "adv", "conj"].includes(x.cat));
+  if (first && first.cat === "verb" && first.tid && !/^imp/.test(first.tid)) {
+    const w = esc(first.w), who = gPerson(first.person);
+    add(["Sujeito oculto", `Em português, o sujeito pode ficar de fora: «${w}» já mostra quem é (${who}). Em espanhol é igual; em inglês, o sujeito é obrigatório.`],
+      ["Sujeto omitido", `Como en español, el portugués puede omitir el sujeto: «${w}» ya dice quién (${who}). En inglés hay que decirlo siempre.`],
+      ["Subject left out", `Portuguese (like Spanish) can drop the subject: «${w}» already shows who (${who}). English must say it.`]);
+  }
+  const arte = [...text.matchAll(new RegExp(ARTE.source, "giu"))][0];
+  if (arte) {
+    const old = esc(arte[2]), now = ARTE_NOW[arte[2].toLowerCase().replace(/\s+/g, " ")], es = now.replace("desta", "de esta").replace("dessa", "de esa").replace("outra", "otra").replace("maneira", "manera");
+    const en = { desta: "in this way, thus", dessa: "in that way", doutra: "in another way" }[arte[2].toLowerCase().split(/\s/)[0]] || (/tal/i.test(old) ? "in such a way" : /que/i.test(old) ? "so that" : "in another way");
+    add([`«${old}» = ${now}`, `Expressão antiga, comum em Camões: aqui «arte» quer dizer «maneira», não a arte. Em espanhol: <i>${es}</i>. Em inglês: <i>${en}</i>.`],
+      [`«${old}» = ${es}`, `Expresión antigua, común en Camões: aquí «arte» significa «manera», no el arte. En inglés: <i>${en}</i>.`],
+      [`«${old}» = ${en}`, `An old expression, common in Camões: «arte» here means "way", not art. In Spanish: <i>${es}</i>.`]);
+  }
   const contr = t.filter((x) => x.contr);
-  if (contr.length)
-    notes.push(es ? ["Contracciones", `${contr.map((x) => `<b>${esc(x.w)}</b> = ${esc(x.tag)}`).join(", ")}. El portugués une la preposición con el artículo o pronombre mucho más que el español (que solo tiene «al» y «del»).`]
-      : ["Contractions", `${contr.map((x) => `<b>${esc(x.w)}</b> = ${esc(x.tag)}`).join(", ")}. Portuguese joins prepositions with articles and pronouns far more than Spanish ("al", "del") or English.`]);
+  if (contr.length) {
+    const c = [...new Set(contr.map((x) => `<b>${esc(x.w.toLowerCase())}</b> = ${esc(x.tag)}`))].join(", "), one = contr.length === 1;
+    add([one ? "Contração" : "Contrações", `${c}. O português une a preposição ao artigo ou ao pronome, muito mais do que o espanhol (que só tem «al» e «del»).`],
+      [one ? "Contracción" : "Contracciones", `${c}. El portugués une la preposición con el artículo o pronombre mucho más que el español (que solo tiene «al» y «del»).`],
+      [one ? "Contraction" : "Contractions", `${c}. Portuguese joins prepositions with articles and pronouns far more than Spanish ("al", "del") or English.`]);
+  }
   if (t.some((x) => x.clitic))
-    notes.push(es ? ["Pronombre detrás del verbo", "El guion une el pronombre al verbo (<i>lembrou-se</i>). Es lo normal en Portugal; en Brasil se suele poner delante (<i>se lembrou</i>). En español el pronombre va delante salvo con infinitivo, gerundio o imperativo."]
-      : ["Pronoun after the verb", "The hyphen attaches the pronoun to the verb (<i>lembrou-se</i>). Usual in Portugal; Brazil usually puts it first (<i>se lembrou</i>). English uses a separate word (himself, me...)."]);
-  if (/\b(você|vocês)\b/.test(lo))
-    notes.push(es ? ["«Você»", "«Você» (tú/usted) lleva el verbo en 3.ª persona, como «usted». En Brasil es el «tú» normal; en Portugal es más formal."]
-      : ["«Você»", "«Você» (you) takes the 3rd-person verb. In Brazil it is the everyday 'you'; in Portugal it is more formal."]);
-  if (/\ba gente\b/.test(lo))
-    notes.push(es ? ["«A gente» = nosotros", "Muy común en el habla: significa «nosotros» pero el verbo va en 3.ª persona singular (<i>a gente vai</i> = vamos)."]
-      : ["«A gente» = we", "Very common in speech: means 'we' but takes a 3rd-person singular verb (<i>a gente vai</i> = we go)."]);
-  if (/\b(estou|estás|está|estamos|estão|estava|estavam)\s+a\s+\p{L}+r\b/u.test(lo))
-    notes.push(es ? ["«Estar a» + infinitivo", "Forma de Portugal para la acción en curso (<i>estou a comer</i>). En Brasil: estar + gerundio (<i>estou comendo</i>), como en español (<i>estoy comiendo</i>)."]
-      : ["«Estar a» + infinitive", "Portugal's way to say -ing (<i>estou a comer</i> = I'm eating). Brazil uses estar + gerund (<i>estou comendo</i>)."]);
+    add(["Pronome depois do verbo", "O hífen liga o pronome ao verbo (<i>lembrou-se</i>). É o normal em Portugal; no Brasil, o pronome costuma vir antes (<i>se lembrou</i>)."],
+      ["Pronombre detrás del verbo", "El guion une el pronombre al verbo (<i>lembrou-se</i>). Es lo normal en Portugal; en Brasil se suele poner delante (<i>se lembrou</i>). En español va delante, salvo con infinitivo, gerundio o imperativo."],
+      ["Pronoun after the verb", "The hyphen attaches the pronoun to the verb (<i>lembrou-se</i>). Usual in Portugal; Brazil usually puts it first (<i>se lembrou</i>)."]);
+  if (/(^|[^\p{L}])vocês?(?!\p{L})/u.test(lo))
+    add(["«Você»", "«Você» leva o verbo na 3.ª pessoa (<i>você fala</i>). No Brasil é o tratamento mais comum; em Portugal é mais formal e usa-se menos."],
+      ["«Você»", "«Você» (tú/usted) lleva el verbo en 3.ª persona, como «usted». En Brasil es el «tú» normal; en Portugal es más formal."],
+      ["«Você»", "«Você» (you) takes the 3rd-person verb. In Brazil it is the everyday 'you'; in Portugal it is more formal."]);
+  if (/(^|[^\p{L}])a gente(?!\p{L})/u.test(lo))
+    add(["«A gente» = nós", "Muito comum na fala: quer dizer «nós», mas o verbo fica na 3.ª pessoa do singular (<i>a gente vai</i> = nós vamos)."],
+      ["«A gente» = nosotros", "Muy común en el habla: significa «nosotros» pero el verbo va en 3.ª persona singular (<i>a gente vai</i> = vamos)."],
+      ["«A gente» = we", "Very common in speech: means 'we' but takes a 3rd-person singular verb (<i>a gente vai</i> = we go)."]);
+  if (/(^|[^\p{L}])(estou|estás|está|estamos|estão|estava|estavam)\s+a\s+\p{L}+r(?!\p{L})/u.test(lo))
+    add(["«Estar a» + infinitivo", "É a forma de Portugal para uma ação em curso (<i>estou a comer</i>). No Brasil usa-se estar + gerúndio (<i>estou comendo</i>)."],
+      ["«Estar a» + infinitivo", "Forma de Portugal para la acción en curso (<i>estou a comer</i>). En Brasil: estar + gerundio (<i>estou comendo</i>), como en español (<i>estoy comiendo</i>)."],
+      ["«Estar a» + infinitive", "Portugal's way to say -ing (<i>estou a comer</i> = I'm eating). Brazil uses estar + gerund (<i>estou comendo</i>)."]);
   else if (t.some((x) => /ndo$/.test(x.w) && x.cat === "verb"))
-    notes.push(es ? ["Gerundio", "La forma en -ndo funciona como en español (<i>comendo</i> = comiendo). Con «estar» es típica de Brasil; en Portugal se prefiere «estar a» + infinitivo."]
-      : ["Gerund", "The -ndo form is the English -ing (<i>comendo</i> = eating). With «estar» it is typical of Brazil; Portugal prefers «estar a» + infinitive."]);
-  if (verbs.some((x) => x.lemma === "ir" && x.tid === "ind_pres") && t.some((x) => x.inf))
-    notes.push(es ? ["Futuro con «ir»", "«Ir» + infinitivo es el futuro habitual, sin «a» (español: <i>voy a comer</i>; portugués: <i>vou comer</i>)."]
-      : ["Future with «ir»", "«Ir» + infinitive is the everyday future (<i>vou comer</i> = I'm going to eat), with no 'a' in between."]);
-  if (verbs.some((x) => x.lemma === "ter" && x.tid === "ind_pres") && /\b\p{L}+(ado|ido|to|so)\b/u.test(lo))
-    notes.push(es ? ["«Ter» + participio", "¡Cuidado! <i>Tenho feito</i> no es «he hecho» sino «he estado haciendo / vengo haciendo» (algo repetido hasta ahora). Para «he hecho» el portugués usa el pretérito: <i>fiz</i>."]
-      : ["«Ter» + participle", "Careful: <i>tenho feito</i> means 'I have been doing' (repeatedly, up to now), not 'I have done'. For that Portuguese uses the simple past: <i>fiz</i>."]);
+    add(["Gerúndio", "A forma em -ndo mostra uma ação em curso (<i>comendo</i>). Com «estar» é típica do Brasil; em Portugal prefere-se «estar a» + infinitivo."],
+      ["Gerundio", "La forma en -ndo funciona como en español (<i>comendo</i> = comiendo). Con «estar» es típica de Brasil; en Portugal se prefiere «estar a» + infinitivo."],
+      ["Gerund", "The -ndo form is the English -ing (<i>comendo</i> = eating). With «estar» it is typical of Brazil; Portugal prefers «estar a» + infinitive."]);
+  if (t.some((x, i) => x.lemma === "ir" && x.tid === "ind_pres" && t[i + 1] && t[i + 1].inf))
+    add(["Futuro com «ir»", "«Ir» + infinitivo é o futuro do dia a dia, sem preposição no meio: <i>vou comer</i>. O espanhol põe um «a»: <i>voy a comer</i>."],
+      ["Futuro con «ir»", "«Ir» + infinitivo es el futuro habitual, sin «a» (español: <i>voy a comer</i>; portugués: <i>vou comer</i>)."],
+      ["Future with «ir»", "«Ir» + infinitive is the everyday future (<i>vou comer</i> = I'm going to eat), with nothing in between."]);
+  if (t.some((x, i) => x.lemma === "ter" && x.tid === "ind_pres" && t[i + 1] && /(ado|ido|to|so)$/.test(t[i + 1].w)))
+    add(["«Ter» + particípio", "Cuidado! <i>Tenho feito</i> indica algo repetido até agora, não «he hecho» nem «I have done». Para uma ação terminada, usa-se o pretérito perfeito: <i>fiz</i>."],
+      ["«Ter» + participio", "¡Cuidado! <i>Tenho feito</i> no es «he hecho» sino «vengo haciendo» (algo repetido hasta ahora). Para «he hecho» el portugués usa el pretérito: <i>fiz</i>."],
+      ["«Ter» + participle", "Careful: <i>tenho feito</i> means 'I have been doing' (repeatedly, up to now), not 'I have done'. For that Portuguese uses the simple past: <i>fiz</i>."]);
   if (verbs.some((x) => x.tid === "sub_fut"))
-    notes.push(es ? ["Futuro de subjuntivo", "El portugués aún usa el futuro de subjuntivo tras <i>se, quando, enquanto</i> (<i>quando eu puder</i>). En español va presente de subjuntivo (<i>cuando pueda</i>) o presente (<i>si puedo</i>)."]
-      : ["Future subjunctive", "Portuguese still uses a future subjunctive after <i>se, quando, enquanto</i> (<i>quando eu puder</i> = when I can). English uses the simple present."]);
+    add(["Futuro do subjuntivo", "Usa-se depois de <i>se, quando, enquanto</i> para falar do futuro (<i>quando eu puder</i>). O espanhol usa o presente: <i>cuando pueda</i>. Em Portugal chama-se «conjuntivo»."],
+      ["Futuro de subjuntivo", "El portugués aún usa el futuro de subjuntivo tras <i>se, quando, enquanto</i> (<i>quando eu puder</i>). En español va presente de subjuntivo (<i>cuando pueda</i>) o presente (<i>si puedo</i>)."],
+      ["Future subjunctive", "Portuguese still uses a future subjunctive after <i>se, quando, enquanto</i> (<i>quando eu puder</i> = when I can). English uses the simple present."]);
   if (verbs.some((x) => x.tid === "pers_inf"))
-    notes.push(es ? ["Infinitivo personal", "El portugués conjuga el infinitivo para decir quién (<i>para eles saberem</i> = para que ellos sepan). No existe en español."]
-      : ["Personal infinitive", "Portuguese can conjugate the infinitive to show who (<i>para eles saberem</i> = for them to know). Neither Spanish nor English has it."]);
+    add(["Infinitivo pessoal", "Em português o infinitivo pode ser conjugado para mostrar quem faz a ação (<i>para eles saberem</i>). Não existe em espanhol nem em inglês."],
+      ["Infinitivo personal", "El portugués conjuga el infinitivo para decir quién (<i>para eles saberem</i> = para que ellos sepan). No existe en español."],
+      ["Personal infinitive", "Portuguese can conjugate the infinitive to show who (<i>para eles saberem</i> = for them to know). Neither Spanish nor English has it."]);
   if (t.some((x, i) => x.cat === "art" && t[i + 1] && t[i + 1].cat === "poss"))
-    notes.push(es ? ["Artículo + posesivo", "En portugués de Portugal (y a menudo en Brasil) el posesivo lleva artículo: <i>o meu livro</i> = mi libro."]
-      : ["Article + possessive", "Portuguese often puts an article before possessives: <i>o meu livro</i> = my book."]);
-  if (t.some((x) => x.cat === "neg") && t.some((x) => ["nada", "ninguém", "nunca"].includes(x.w.toLowerCase())) && /\bnão\b/.test(lo))
-    notes.push(es ? ["Doble negación", "Como en español: <i>não vi nada</i> = no vi nada. En inglés solo una: I saw nothing."]
-      : ["Double negative", "As in Spanish: <i>não vi nada</i> = I saw nothing (one negative in English)."]);
+    add(["Artigo + possessivo", "Em Portugal, e muitas vezes no Brasil, o possessivo leva artigo: <i>o meu livro</i>. Em espanhol e em inglês não: <i>mi libro, my book</i>."],
+      ["Artículo + posesivo", "En portugués de Portugal (y a menudo en Brasil) el posesivo lleva artículo: <i>o meu livro</i> = mi libro."],
+      ["Article + possessive", "Portuguese often puts an article before possessives: <i>o meu livro</i> = my book."]);
+  if (t.some((x) => x.w.toLowerCase() === "não") && t.some((x) => ["nada", "ninguém", "nunca"].includes(x.w.toLowerCase())))
+    add(["Dupla negação", "As duas negações não se anulam: <i>não vi nada</i>. Em espanhol é igual (<i>no vi nada</i>); em inglês só há uma: <i>I saw nothing</i>."],
+      ["Doble negación", "Como en español: <i>não vi nada</i> = no vi nada. En inglés solo una: I saw nothing."],
+      ["Double negative", "As in Spanish: <i>não vi nada</i> = I saw nothing (one negative in English)."]);
   if (verbs.some((x) => x.lemma === "ficar"))
-    notes.push(es ? ["«Ficar»", "Verbo muy portugués: quedarse (<i>fiquei em casa</i>), ponerse/volverse (<i>ficou triste</i>) o estar situado (<i>fica longe</i>)."]
-      : ["«Ficar»", "A very Portuguese verb: to stay (<i>fiquei em casa</i>), to become (<i>ficou triste</i>), or to be located (<i>fica longe</i>)."]);
+    add(["«Ficar»", "Verbo muito usado: permanecer (<i>fiquei em casa</i>), passar a um estado (<i>ficou triste</i>) ou estar situado (<i>fica longe</i>)."],
+      ["«Ficar»", "Verbo muy portugués: quedarse (<i>fiquei em casa</i>), ponerse/volverse (<i>ficou triste</i>) o estar situado (<i>fica longe</i>)."],
+      ["«Ficar»", "A very Portuguese verb: to stay (<i>fiquei em casa</i>), to become (<i>ficou triste</i>), or to be located (<i>fica longe</i>)."]);
   if (verbs.some((x) => x.lemma === "ser") && verbs.some((x) => x.lemma === "estar"))
-    notes.push(es ? ["Ser y estar", "Se reparten como en español: ser para lo que algo es, estar para estados."] : ["Ser and estar", "Both mean 'to be': ser for what something is, estar for states and conditions."]);
+    add(["«Ser» e «estar»", "«Ser» diz o que uma coisa é; «estar», como está agora. O inglês usa <i>to be</i> para os dois."],
+      ["Ser y estar", "Se reparten como en español: ser para lo que algo es, estar para estados."],
+      ["Ser and estar", "Both mean 'to be': ser for what something is, estar for states and conditions."]);
   return notes;
 }
 
@@ -181,13 +222,41 @@ async function grammarBreakdown(ptText) {
   const t = [];
   for (let i = 0; i < words.length; i++)
     t.push(await analyzeWord(words[i], (words[i - 1] || "").toLowerCase(), (words[i + 1] || "").toLowerCase(), t[i - 1]?.cat));
-  const es = ES();
+  if (new RegExp(ARTE.source, "iu").test(ptText))   // "desta arte": here the word means "way"
+    t.forEach((x, i) => { if (x.w.toLowerCase() === "arte" && /^(?:desta|dessa|doutra|outra|tal|de)$/i.test(words[i - 1] || "")) Object.assign(x, { es: "manera", en: "way" }); });
   const cols = t.map((x) => `<div class="gw" style="--c:${CAT_COLOR[x.cat] || "#999"}">
       <div class="gw-w">${x.cat && x.cat !== "contr" && !GW[x.w.toLowerCase()] ? link(x.lemma || x.w).replace(/>[^<]*</, `>${esc(x.w)}<`) : esc(x.w)}</div>
       <div class="gw-t">${esc(x.tag || "")}</div>
       <div class="gw-m">${x.es ? `<span data-gl="es">🇪🇸 ${esc(x.es)}</span>` : ""}${x.en ? `<span data-gl="en">🇬🇧 ${esc(x.en)}</span>` : ""}</div></div>`).join("");
-  const notes = grammarNotes(t, ptText);
-  return `<div class="grammar"><p class="pos" style="margin-top:18px">${es ? "Gramática, palabra por palabra" : "Grammar, word by word"}</p>
+  const notes = grammarNotes(t, ptText), cause = await causeIn(ptText);
+  if (cause) {
+    const ph = esc(cause.phrase), es = esc("de tan " + cause.es.join(" y ")), en = esc("from being so " + cause.en.join(" and "));
+    notes.unshift(g3(["«De» + adjetivo = a causa", `«${ph}» diz por que aconteceu: <i>de tão…, por estar ou ser tão…</i> Em espanhol: <i>${es}</i>. Em inglês: <i>${en}</i>.`],
+      ["«De» + adjetivo = la causa", `«${ph}» dice por qué pasó. En español se añade «tan»: <i>${es}</i> (o <i>por estar tan…</i>). En inglés: <i>${en}</i>.`],
+      ["«De» + adjective = the cause", `«${ph}» says why it happened: <i>${en}</i>. Spanish adds «tan»: <i>${es}</i>.`]));
+  }
+  return `<div class="grammar" data-text="${esc(ptText)}"><div class="ghead"><p class="pos">${g3("Gramática, palavra por palavra", "Gramática, palabra por palabra", "Grammar, word by word")}</p>
+      <span class="glang" role="group" aria-label="${g3("Língua da gramática", "Idioma de la gramática", "Grammar language")}">${[["pt", "Português"], ["es", "Español"], ["en", "English"]].map(([l, n]) =>
+        `<button type="button" data-gram="${l}" aria-pressed="${l === GRAM}">${n}</button>`).join("")}</span></div>
     <div class="gwrow">${cols}</div>
     ${notes.length ? `<div class="gnotes">${notes.map(([h, b]) => `<div class="gnote"><b>${esc(h)}</b><div>${b}</div></div>`).join("")}</div>` : ""}</div>`;
 }
+
+// The whole sentence in the three languages, under the word-by-word part: word order changes between languages.
+const FULL = {};   // { pt, es, en } of the sentence on screen
+function drawFull() {
+  const el = document.querySelector("#snFull");
+  if (!el || !FULL.pt) return;
+  el.innerHTML = `<div class="gfull"><p class="pos">${g3("A frase inteira", "La frase completa", "The whole sentence")}</p>
+    ${[["pt", "Português"], ["es", "Español"], ["en", "English"]].map(([l, n]) => `<p><b class="sub">${n}</b><span lang="${l}" ${FULL[l] ? `data-gl="${l}"` : ""}>${esc(FULL[l] || "…")}</span></p>`).join("")}
+    <p class="sub">${g3("A ordem e o número de palavras podem mudar de uma língua para outra.", "El orden y el número de palabras pueden cambiar de una lengua a otra.", "Word order and the number of words can change from one language to another.")}</p></div>`;
+}
+document.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-gram]");
+  if (!b) return;
+  GRAM = b.dataset.gram;
+  localStorage.setItem("gramLang", GRAM);
+  for (const g of document.querySelectorAll(".grammar")) g.outerHTML = await grammarBreakdown(g.dataset.text);
+  drawFull();
+  document.querySelector(`[data-gram="${GRAM}"]`)?.focus();
+});
