@@ -5,7 +5,7 @@ const T = {
   en: { placeholder: "Search a word or type a sentence (Portuguese or English)", listen: "listen", where: "Where it's used:",
     all: "All Portuguese-speaking countries", everywhere: "Everywhere", plusRegional: "plus regional meanings in",
     dict: "Dictionary", conj: "Conjugation", syn: "Synonyms", rel: "Related words", seeConj: (w) => `See all conjugations of ${w} →`,
-    origin: "Origin.", formOf: "is a form of:", lookingUp: (q) => `Looking up “${q}”…`,
+    origin: "Origin.", formOf: "is a form of", alsoForm: "is also a form of", lookingUp: (q) => `Looking up “${q}”…`,
     notFound: "No entry found. Check the spelling, or try the English word.", byCountry: (q) => `“${q}” by country`,
     toPt: "English → Portuguese: all matches", toPtFrom: { en: "English → Portuguese: all matches", es: "Spanish → Portuguese: all matches" }, alsoEn: (q) => `Looking for the English word? “${q}” in Portuguese →`,
     homeTitle: "Portuguese ↔ English dictionary",
@@ -32,7 +32,7 @@ const T = {
   es: { placeholder: "Busca una palabra o escribe una oración (portugués o español)", listen: "escuchar", where: "Dónde se usa:",
     all: "Todos los países de habla portuguesa", everywhere: "En todas partes", plusRegional: "y con significados regionales en",
     dict: "Diccionario", conj: "Conjugación", syn: "Sinónimos", rel: "Palabras relacionadas", seeConj: (w) => `Ver todas las conjugaciones de ${w} →`,
-    origin: "Etimología.", formOf: "es una forma de:", lookingUp: (q) => `Buscando «${q}»…`,
+    origin: "Etimología.", formOf: "es una forma de", alsoForm: "también es una forma de", lookingUp: (q) => `Buscando «${q}»…`,
     notFound: "No se encontró la palabra. Revisa la ortografía o prueba con la palabra en español.", byCountry: (q) => `«${q}» por país`,
     toPt: "Español → portugués: todos los resultados", toPtFrom: { en: "Inglés → portugués: todos los resultados", es: "Español → portugués: todos los resultados" }, alsoEn: (q) => `¿Buscas la palabra en español? «${q}» en portugués →`,
     homeTitle: "Diccionario portugués ↔ español",
@@ -128,7 +128,7 @@ const PERFECT = {
 };
 
 // bump when the data files are rebuilt, so browsers do not keep old copies
-const DATA_V = "2026-12-16j";
+const DATA_V = "2026-12-16k";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -512,8 +512,9 @@ function header(word, entries, tab) {
   })));
   const hasConj = entries.some((e) => e.conj);
   const w = esc(word).replace(/'/g, "\\'");
-  return `<div class="card">
-    <h1 class="word">${esc(word)}</h1>
+  return `<div class="card whead">
+    <div class="wtop"><h1 class="word">${esc(word)}</h1>${entries[0]?.ff ? "" : saveButton(word)}</div>
+    ${heroLines(entries)}${tab === "dict" ? heroExample(entries) : ""}
     <div class="pron">
       ${["BR", "PT"].map((c) => `<span>${COUNTRY[c][0]} ${ipa[c] ? esc(ipa[c]) : ""}
         <button class="say" onclick="speak('${w}','pt-${c}')" aria-label="${esc(L("listen"))}, ${esc(cname(c))}">▶ ${esc(L("listen"))}</button></span>`).join("")}
@@ -521,21 +522,67 @@ function header(word, entries, tab) {
         <button class="say voicebtn" data-g="f" aria-pressed="${VOICE === "f"}" onclick="setVoice('f')">♀ ${esc(L("female"))}</button>
         <button class="say voicebtn" data-g="m" aria-pressed="${VOICE === "m"}" onclick="setVoice('m')">♂ ${esc(L("male"))}</button></span>
     </div>
-    <div class="where"><b>${esc(L("where"))}</b>${!regions.length ? `<span class="chip">🌐 ${esc(L("all"))}</span>`
-      : entries.some((e) => e.s.some((s) => !s.r.length))
-        ? `<span class="chip">🌐 ${esc(L("everywhere"))}</span><b style="margin-left:8px">${esc(L("plusRegional"))}</b>${regions.map(flagChip).join("")}`
-        : regions.map(flagChip).join("")}</div>
+    ${!regions.length ? "" : `<div class="where">${entries.some((e) => e.s.some((s) => !s.r.length))
+        ? `<span class="chip">🌐 ${esc(L("everywhere"))}</span><b>${esc(L("plusRegional"))}</b>${regions.map(flagChip).join("")}`
+        : `<b>${esc(L("where"))}</b>` + regions.map(flagChip).join("")}</div>`}
     ${archaicBanner(entries, word)}
     ${/-se$/.test(word) && entries.some((e) => "refl" in e) ? reflexiveBanner(word, word.slice(0, -3), entries) : ""}
-    ${/^[a-zà-ú]+(ar|er|ir|or)$/.test(word) && entries.some((e) => e.pos === "verb") ? `<div id="apref" data-w="${esc(word)}"></div>` : ""}
-    <nav class="tabs">
+    ${hasConj ? `<nav class="tabs">
       <a href="#/pt/${encodeURIComponent(word)}" class="${tab === "dict" ? "on" : ""}">${esc(L("dict"))}</a>
-      ${hasConj ? `<a href="#/conj/${encodeURIComponent(word)}" class="${tab === "conj" ? "on" : ""}">${esc(L("conj"))}</a>` : ""}
-    </nav>
+      <a href="#/conj/${encodeURIComponent(word)}" class="${tab === "conj" ? "on" : ""}">${esc(L("conj"))}</a>
+    </nav>` : ""}
   </div>`;
 }
 
-function senseHtml(s, e) {
+// ---- the answer first: the main translations at the top of the page, by part of speech
+// the best Spanish of one entry: `top` (ordered by real use, tools/build_top.py), or the order of the dictionaries
+function spanishWords(e) {
+  const own = (e.esm || []).filter((m) => !m[1]), hand = own.filter((m) => m[2] === "hand").map((m) => m[0]);
+  const all = [...hand, ...(e.esg || []).map((t) => t[0]), ...e.s.filter((s) => !isOldSense(s)).flatMap((s) => (s.es || []).map((t) => t[0])), ...esAll([e]), ...own.map((m) => m[0]),
+    ...(e.esd || []).map((d) => d[0].replace(/\.$/, "").toLowerCase()).filter((d) => /^[\p{L}-]+(?: [\p{L}-]+)?$/u.test(d))];
+  return [...new Set([...(e.top || []), ...all])].slice(0, e.top ? e.top.length : 4);
+}
+const autoOnly = (e) => !(e.esg || []).length && !e.s.some((s) => (s.es || []).some((t) => t[2] !== "auto")) && (e.esm || []).some((m) => !m[1] && m[2] === "auto");
+const FORM_NOTE = /(?:-person|participle|plural of|spelling|form of|misspelling|initialism|abbreviation|clipping|ellipsis) ?/i;
+function englishWords(e) {
+  if (e.topen) return e.topen;
+  const senses = e.s.filter((s) => !s.pt && !FORM_NOTE.test(s.g)), now = senses.filter((s) => !isOldSense(s));
+  const out = [...(e.enx || []), ...(now.length ? now : senses).map((s) => headWords(s.g)[0])].filter(Boolean);
+  if (out.length < 2 && senses[0]) out.push(...headWords(senses[0].g));
+  return [...new Set(out)].slice(0, 4);
+}
+// [[part of speech, words, entry, automatic?]...]: entries of one kind are joined (manga: sleeve, mango)
+function mainWords(entries) {
+  const groups = new Map();
+  for (const e of entries) { if (!groups.has(e.pos)) groups.set(e.pos, []); groups.get(e.pos).push(e); }
+  const out = [];
+  for (const [pos, es] of groups) {
+    const lists = es.map((e) => (LANG === "es" ? spanishWords(e) : englishWords(e)).map((w) => [w, e])), got = [];
+    for (let i = 0; i < 4; i++) for (const l of lists) if (l[i] && !got.some((g) => g[0] === l[i][0])) got.push(l[i]);
+    if (got.length) out.push([pos, got.slice(0, 3), LANG === "es" && got.every(([, e]) => autoOnly(e))]);
+  }
+  return out.slice(0, 3);
+}
+function heroLines(entries) {
+  const rows = mainWords(entries);
+  if (!rows.length) return "";
+  return `<div class="hero">${rows.map(([pos, words, auto]) => `<p><small>${esc(POS[LANG][pos] || pos)}</small>
+    <span>${words.map(([w, e]) => (LANG === "es" ? esWord([w, []], e) : `<b class="esw" data-gl="en">${esc(w)}</b>`)).join(", ")}${auto ? ` <span class="chip" title="${esc(AUTO_TIP)}">automática, sin revisar</span>` : ""}</span></p>`).join("")}</div>`;
+}
+const AUTO_TIP = "Directa del portugués, sin pasar por el inglés: sale de Wikipedia, de reglas de ortografía, de un sinónimo o del traductor, y se comprueba con el significado. Nadie la ha revisado a mano.";
+// one short example, the first the dictionary gives
+function mainExample(entries) {
+  const all = entries.flatMap((e) => e.s.filter((s) => !isOldSense(s)).flatMap((s) => s.x));
+  return all.find(([pt]) => pt.length >= 12 && pt.length < 90) || null;
+}
+function heroExample(entries) {
+  const x = mainExample(entries);
+  if (!x) return "";
+  return `<div class="ex"><div class="pt" data-gl="pt">${esc(x[0])}</div>${LANG === "es" ? `<div class="en autotr" data-text="${esc(x[0])}">…</div>` : x[1] ? `<div class="en" data-gl="en">${esc(x[1])}</div>` : ""}</div>`;
+}
+const more = (title, html) => (html.trim() ? `<details class="more"><summary>${esc(title)}</summary>${html}</details>` : "");
+
+function senseHtml(s, e, shown = null) {
   const chips = `<span class="chips">${s.r.map(flagChip).join("")}${s.u.map((u) => /archaic|obsolete|dated/.test(u)
     ? `<span class="chip old">⏳ ${esc(usage(u))}</span>` : `<span class="chip">${esc(usage(u))}</span>`).join("")}${(s.topics || []).map((u) => `<span class="chip">${esc(usage(u))}</span>`).join("")}</span>`;
   let main;
@@ -552,37 +599,24 @@ function senseHtml(s, e) {
     main = `<span class="gloss" data-gl="en">${esc(s.g)}</span>${LANG === "es" ? ` <span class="chip">${esc(L("inEnglish"))}</span>` : ""}${chips}`;
   }
   return `<li>${main}
-    ${s.x.map(([pt, en]) => `<div class="ex"><div class="pt" data-gl="pt">${esc(pt)}</div>${LANG === "es" ? `<div class="en autotr" data-text="${esc(pt)}">…</div>` : en ? `<div class="en" data-gl="en">${esc(en)}</div>` : ""}</div>`).join("")}
-    ${s.syn && s.syn.length ? `<div class="links">${esc(L("syn"))}: ${s.syn.map(link).join(", ")}</div>` : ""}
+    ${((list) => list.slice(0, 1).map(ex).join("") + more(LANG === "es" ? `${list.length - 1} ejemplo${list.length > 2 ? "s" : ""} más` : `${list.length - 1} more example${list.length > 2 ? "s" : ""}`, list.slice(1).map(ex).join("")))(s.x.filter((x) => x !== shown))}
+    ${s.syn && s.syn.length ? `<div class="links">${esc(L("syn"))}: ${s.syn.slice(0, 6).map(link).join(", ")}</div>` : ""}
   </li>`;
 }
+const ex = ([pt, en]) => `<div class="ex"><div class="pt" data-gl="pt">${esc(pt)}</div>${LANG === "es" ? `<div class="en autotr" data-text="${esc(pt)}">…</div>` : en ? `<div class="en" data-gl="en">${esc(en)}</div>` : ""}</div>`;
 
-function spanishBlock(e) {
-  if (LANG !== "es") return "";
+// What the page does not say yet: the other Spanish translations, the Spanish definitions, the everyday English
+function moreTranslations(e) {
   let out = "";
-  // no dictionary gives Spanish for this word: a direct Portuguese -> Spanish machine translation, checked
-  const esm = (e.esm || []).filter((m) => !m[1]);
-  if (esm.length && !(e.esg && e.esg.length) && !(e.esd && e.esd.length) && !e.s.some((s) => s.es && s.es.length)) {
-    out += `<div class="esbox"><p class="pos">${esc(L("esTrans"))}</p><p class="gloss" style="font-size:20px">${esm.map(([w]) => esWord([w, []], e, true)).join(", ")}
-      ${(e.esm || []).some((m) => m[2] === "auto") ? `<span class="chip" title="Directa del portugués, sin pasar por el inglés: sale de Wikipedia, de reglas de ortografía, de un sinónimo o del traductor, y se comprueba con el significado. Nadie la ha revisado a mano.">automática, sin revisar</span>` : (e.esm || []).some((m) => m[2]) ? "" : `<span class="chip" title="Traducción automática directa del portugués al español (sin pasar por el inglés), comprobada traduciéndola de vuelta.">traducción automática comprobada</span>`}</p></div>`;
-  }
-  if (e.esd && e.esd.length) {
-    out += `<div class="esbox"><p class="pos">${esc(L("esDefs"))}</p><ol class="senses">${e.esd.map(([g, r]) =>
-      `<li><span class="gloss" data-gl="es">${esc(g)}</span><span class="chips">${r.map((c) => flagChip([c, null])).join("")}</span></li>`).join("")}</ol></div>`;
-  }
-  if (e.esg && e.esg.length) {
-    out += `<div class="esbox"><p class="pos">${esc(L("esTrans"))}</p><ul class="results">${e.esg.map(([w, tags, hint]) =>
-      `<li>${esWord([w, tags], e, true)}${hint ? ` <span class="sub" data-gl="${noteLang(hint)}">(${esc(hint)})</span>` : ""}</li>`).join("")}</ul></div>`;
+  const top = new Set(spanishWords(e)), inSenses = new Set(esAll([e]));
+  if (LANG === "es") {
+    const rest = [...(e.esg || []), ...(e.esm || []).filter((m) => !m[1]).map((m) => [m[0], []])].filter(([w], i, a) => !top.has(w) && !inSenses.has(w) && a.findIndex((x) => x[0] === w) === i);
+    if (rest.length) out += `<p>${esc(L("esTrans"))}: ${rest.map((t) => esWord(t, e) + (t[2] && typeof t[2] === "string" ? ` <span class="sub" data-gl="${noteLang(t[2])}">(${esc(t[2])})</span>` : "")).join(", ")}</p>`;
+    const defs = (e.esd || []).filter(([g]) => !top.has(g.replace(/\.$/, "").toLowerCase()) && !inSenses.has(g.replace(/\.$/, "").toLowerCase()));
+    if (defs.length) out += `<p>${esc(L("esDefs"))}:</p><ol class="senses">${defs.map(([g, r]) => `<li><span data-gl="es">${esc(g)}</span><span class="chips">${r.map((c) => flagChip([c, null])).join("")}</span></li>`).join("")}</ol>`;
+    if (e.enx) out += `<p class="sub">${esc(L("inEnglish"))}: ${e.enx.map((w) => `<span data-gl="en">${esc(w)}</span>`).join(", ")}</p>`;
   }
   return out;
-}
-
-// The everyday English words, where the dictionary has only a rare one (animoso: "animose") or none
-function englishBlock(e) {
-  if (!e.enx) return "";
-  const words = e.enx.map((w) => `<span data-gl="en">${esc(w)}</span>`).join(", ");
-  return LANG === "es" ? `<p class="sub">${esc(L("inEnglish"))}: ${words}</p>`
-    : `<div class="esbox"><p class="pos">English</p><p class="gloss" style="font-size:20px">${words}</p></div>`;
 }
 
 // "usual, habitual, costumeiro" came out as "habitual, habitual, habitual": when a list repeats a word, each item gets
@@ -617,6 +651,7 @@ async function fillAutoTranslations(asked = false) {
   }
   if (asked) document.querySelectorAll(".autotr[data-text]").forEach((el, i) => (el.innerHTML = i ? "…" : '… <span class="trstatus"></span>'));
   for (const el of document.querySelectorAll(".autotr[data-text]")) {
+    if (el.closest("details:not([open])")) continue;   // folded: when it is opened (see the toggle listener)
     if (!el.isConnected) return;   // another page meanwhile
     const text = el.dataset.text;
     if (!text) continue;
@@ -632,6 +667,7 @@ async function fillAutoTranslations(asked = false) {
   }
 }
 
+document.addEventListener("toggle", (ev) => { if (ev.target.open && ev.target.matches("#app details") && mtReady() && ev.target.querySelector(".autotr[data-text]")) fillAutoTranslations(true); }, true);
 document.addEventListener("click", (ev) => { if (ev.target.closest(".trask")) fillAutoTranslations(true); });
 
 // Every word of a translation, definition or example opens its own page (instruido, learned).
@@ -737,23 +773,29 @@ function originLine(ety) {
   const es = LANG === "es" ? etymEs(t) : null;
   return `<p class="ety"><b>${esc(L("origin"))}</b> ${esc(mask(es || t))}${LANG === "es" && !es && /\b(?:the|from|of|and|literally)\b/i.test(t) ? ` <span class="chip">${esc(L("inEnglish"))}</span>` : ""}</p>`;
 }
-function dictView(word, entries, notice) {
+// The page of a word: the answer, then its meanings (three of each kind), and the rest folded.
+// notice = goes first (the word typed is a form of this one); after = under the answer (it is also a form of another)
+const SHOWN = 3;
+function dictView(word, entries, notice, after = "") {
+  const es = LANG === "es", shown = mainExample(entries);
   const anyEs = entries.some((e) => (e.esd && e.esd.length) || (e.esg && e.esg.length) || (e.esm || []).some((m) => !m[1]) || e.s.some((s) => s.pt || (s.es && s.es.length)));
-  const blocks = entries.map((e) => `<div class="card">
+  const blocks = entries.map((e) => {
+    const list = e.s.map((s) => senseHtml(s, e, shown)), cut = list.length > SHOWN + 1 ? SHOWN : list.length;
+    const rest = moreTranslations(e) + (e.rel.length ? `<p>${esc(L("rel"))}: ${e.rel.map(link).join(", ")}</p>` : "") + originLine(e.ety);
+    return `<div class="card">
     <p class="pos">${esc(POS[LANG][e.pos] || e.pos)}</p>
     <div class="head">${esc(headLine(e.head, word))}</div>
     ${e.see ? `<div class="notice">≈ ${e.see.map(link).join(", ")} <span class="sub">(${esc(L("seeSyn"))})</span></div>` : ""}
-    ${spanishBlock(e)}${englishBlock(e)}
-    <ol class="senses">${e.s.map((s) => senseHtml(s, e)).join("")}</ol>
-    ${e.syn.length ? `<div class="links">${esc(L("syn"))}: ${e.syn.map(link).join(", ")}</div>` : ""}
-    ${e.rel.length ? `<div class="links">${esc(L("rel"))}: ${e.rel.map(link).join(", ")}</div>` : ""}
-    ${e.conj ? `<div class="links"><a href="#/conj/${encodeURIComponent(word)}">${esc(L("seeConj", word))}</a></div>` : ""}
-    ${originLine(e.ety)}
-  </div>`).join("");
+    <ol class="senses">${list.slice(0, cut).join("")}</ol>
+    ${more(es ? `${list.length - cut} significados más` : `${list.length - cut} more meanings`, cut < list.length ? `<ol class="senses" start="${cut + 1}">${list.slice(cut).join("")}</ol>` : "")}
+    ${e.syn.length ? `<div class="links">${esc(L("syn"))}: ${e.syn.slice(0, 10).map(link).join(", ")}</div>` : ""}
+    ${more([moreTranslations(e) ? (es ? "más traducciones" : "more translations") : "", e.rel.length ? (es ? "palabras relacionadas" : "related words") : "", originLine(e.ety) ? (es ? "etimología" : "origin") : ""].filter(Boolean).join(", ").replace(/^./, (c) => c.toUpperCase()), rest)}
+  </div>`; }).join("");
   // no Spanish from the dictionary: a direct Portuguese -> Spanish machine translation of the word (no English)
-  const noEs = LANG === "es" && !anyEs ? `<div class="notice">${esc(L("noEs"))}
+  const noEs = es && !anyEs ? `<div class="notice">${esc(L("noEs"))}
     <div class="autotr" data-word="1" data-text="${esc(word)}" style="margin-top:6px;font-size:17px">…</div></div>` : "";
-  return (notice || "") + header(word, entries, "dict") + noEs + blocks + litPlaceholder(word);
+  const apref = /^[a-zà-ú]+(ar|er|ir|or)$/.test(word) && entries.some((e) => e.pos === "verb") ? `<div id="apref" data-w="${esc(word)}"></div>` : "";
+  return (notice || "") + header(word, entries, "dict") + after + noEs + apref + blocks + litPlaceholder(word);
 }
 
 function cell(list) {
@@ -853,7 +895,7 @@ function homeView() {
   return `<div class="card home"><h1>${esc(L("homeTitle"))}</h1>
     <p class="sub">${esc(L("homeSub"))}</p>
     <div class="flaglist">${Object.keys(COUNTRY).filter((c) => !["AF", "UY"].includes(c)).map((c) => flagChip([c, null])).join("")}</div>
-    <p>${esc(L("tryW"))} ${tries.map(([m, w]) => `<a href="#/${m}/${encodeURIComponent(w)}">${esc(w)}</a>`).join(" · ")}</p></div><div id="offline"></div>`;
+    <p>${esc(L("tryW"))} ${tries.map(([m, w]) => `<a href="#/${m}/${encodeURIComponent(w)}">${esc(w)}</a>`).join(" · ")}</p></div><div id="daily"></div><div id="offline"></div>`;
 }
 
 function notFound(q) {
@@ -862,7 +904,7 @@ function notFound(q) {
 
 // ------------------------------------------------------------------ sentence translator
 // Runs inside the page (translate-worker.js): no browser feature, account or outside service needed.
-const worker = new Worker("translate-worker.js?v=49", { type: "module" });
+const worker = new Worker("translate-worker.js?v=50", { type: "module" });
 let reqId = 0;
 const waiting = {};
 let loadingMsg = null;
@@ -881,7 +923,7 @@ worker.onmessage = ({ data }) => {
 function translateRaw(text, from, to, always = false) {
   const id = ++reqId;
   // the first translation loads the model: say so instead of showing nothing
-  setTimeout(() => { if (waiting[id] && !loadingMsg) document.querySelectorAll(".trstatus").forEach((el) => (el.textContent = L("trPreparing"))); }, 700);
+  setTimeout(() => { if (waiting[id] && !loadingMsg) document.querySelectorAll(".trstatus").forEach((el) => (el.textContent = L("trPreparing").replace("320 MB", from === "en" ? "26 MB" : "320 MB"))); }, 700);
   return new Promise((resolve) => { waiting[id] = resolve; worker.postMessage({ id, text, from, to, always }); });
 }
 // The model mixes up a few look-alike nouns ("as casas" -> "las cajas"). When the dictionary's Spanish for a noun is
@@ -1221,7 +1263,7 @@ async function sentenceView(q, lang = null) {
   $("#snOut").textContent = res.type === "result" ? res.result : res.error;
   if (res.type === "result") { $("#snOut").dataset.gl = to; FULL[to] = res.result; $("#snSay").hidden = false; drawFull(); }
   // a lone word gives the model little to go on: translate it back, and say so when it does not return
-  if (lang && from !== "pt" && res.type === "result" && !/\s/.test(q)) translate(res.result, "pt", from, true).then((b) => {
+  if (lang && from !== "pt" && mtReady() && res.type === "result" && !/\s/.test(q)) translate(res.result, "pt", from, true).then((b) => {
     if ($("#snNote") && $("#q").value.trim() === q && fold(b.result || "").replace(/[^a-z ]/g, "") !== fold(q))
       $("#snNote").textContent = es ? "⚠️ Esta palabra no está en el diccionario y la traducción automática no es segura: puede estar mal."
         : "⚠️ This word is not in the dictionary and the automatic translation is unsure: it may be wrong.";
@@ -1234,7 +1276,7 @@ async function sentenceView(q, lang = null) {
   }
   // the same sentence in the third language, smaller
   if (res.type === "result") {
-    const third = ["es", "en"].find((l) => l !== from && l !== to), r2 = await translate(FULL.pt, "pt", third, true);
+    const third = ["es", "en"].find((l) => l !== from && l !== to), r2 = from === "en" ? await translate(q, "en", "es", true) : await translate(FULL.pt, "pt", third, true);   // English: its own small model, not the large one
     if (r2.type === "result" && $("#snOther") && $("#q").value.trim() === q) {
       if (from === "pt") $("#snOther").innerHTML = `${third === "en" ? "🇬🇧" : "🇪🇸"} <span data-gl="${third}">${esc(r2.result)}</span>`;
       FULL[third] = r2.result; drawFull();
@@ -1353,13 +1395,14 @@ async function searchHits(q, mode, full = false) {
 async function route() {
   const app = $("#app");
   if (location.hash === "#/read") return void readRoute();
+  if (location.hash === "#/study") { $("#q").value = ""; return void studyView(); }
   if (location.hash === "#/translate" || location.hash.startsWith("#/tr/")) {
     const text = location.hash.startsWith("#/tr/") ? decodeURIComponent(location.hash.slice(5)) : "";
     if (!$("#trIn")) { app.innerHTML = trView(text); bindTranslator(); $("#q").value = ""; }
     return;
   }
   const [, mode, raw] = location.hash.match(/^#\/(pt|en|es|conj|q)\/(.+)$/) || [];
-  if (!mode) { app.innerHTML = homeView(); if (window.drawOffline) drawOffline(); return; }
+  if (!mode) { app.innerHTML = homeView(); drawDaily(); if (window.drawOffline) drawOffline(); return; }
   const q = decodeURIComponent(raw).trim();
   $("#q").value = q;
   document.title = `${q} | PortugueseDict`;
@@ -1408,7 +1451,7 @@ async function route() {
     fillEsConj(entry[0], ents);
     return;
   }
-  let notice = "";
+  let notice = "", after = "";
   if (nounFirst && entry) {
     const NOUNISH = ["noun", "name", "adj"];
     const nouns = entry[1].filter((e) => NOUNISH.includes(e.pos));
@@ -1421,8 +1464,12 @@ async function route() {
   const oldForm = form && form[1].find(([, d]) => /spelling|ortografia|grafia|arcaic|archaic|obsolete|1913/i.test(d));
   if (oldForm) notice += `<div class="notice archaic">${esc(L("oldSpell", form[0], oldForm[0]))}</div>`;
   if (form) {
-    notice += `<div class="notice"><b>${esc(form[0])}</b> ${esc(L("formOf"))}<ul>${form[1].map(([lemma, d]) =>
-      `<li>${link(lemma)}: ${describeForm(d)}</li>`).join("")}</ul></div>`;
+    // teve: the answer is "ter", with its translation; casa: first the house, then "also a form of casar"
+    const lemma = entry && entry[1][0].ff ? form[1].find(([l, d]) => l === entry[1][0].ff && d.includes(":")) : null, le = lemma && (await lookupPt(lemma[0])).entry;
+    const box = `<div class="notice">${le ? `<div class="wtop"><h1 class="word">${esc(form[0])}</h1>${saveButton(lemma[0])}</div><p style="margin:4px 0 0">${link(lemma[0])}, ${describeForm(lemma[1])}</p>${heroLines(le[1].filter((e) => e.pos === "verb"))}`
+      : `<b>${esc(form[0])}</b> ${esc(entry ? L("alsoForm") : L("formOf"))}${form[1].length < 3 ? " " + form[1].map(([l, d]) => `${link(l)} (${describeForm(d)})`).join("; ")
+      : `<ul>${form[1].map(([l, d]) => `<li>${link(l)}: ${describeForm(d)}</li>`).join("")}</ul>`}`}</div>`;
+    if (entry && !le) after = box; else notice += box;
   }
   if (entry) {
     // the same spelling is also an English or Spanish word ("come", "hablar", "fina")
@@ -1435,12 +1482,11 @@ async function route() {
       const hits = (await shard(lg, q))[q.toLowerCase()] || [];
       const words = [...new Set(hits.map((h) => h[0]))].filter((w) => w !== entry[0]);
       if (!words.length) continue;   // the same word in both languages: nothing to add
-      alsoLine.push(`<div style="margin-top:4px"><a href="#/${lg}/${encodeURIComponent(q)}"><b>${esc(LANG === "es"
-        ? `«${q}» en ${name[lg]}` : `“${q}” in ${name[lg]}`)}</b></a> → ${words.slice(0, 14).map(link).join(", ")}${words.length > 14
+      alsoLine.push(`<div style="display:inline"><a href="#/${lg}/${encodeURIComponent(q)}"><b>${esc(LANG === "es"
+        ? `«${q}» en ${name[lg]}` : `“${q}” in ${name[lg]}`)}</b></a> → ${words.slice(0, 5).map(link).join(", ")}${words.length > 5
         ? ` … <a href="#/${lg}/${encodeURIComponent(q)}">${esc(LANG === "es" ? "ver todo" : "see all")}</a>` : ""}</div>`);
     }
-    app.innerHTML = dictView(entry[0], entry[1], notice + (alsoLine.length ? `<div class="notice">🔎 ${LANG === "es"
-      ? "Esta palabra también existe en otra lengua:" : "This word also exists in another language:"}${alsoLine.join("")}</div>` : ""));
+    app.innerHTML = dictView(entry[0], entry[1], notice, after + (alsoLine.length ? `<div class="notice">🔎 ${alsoLine.join("")}</div>` : ""));
     fillAutoTranslations();
   } else if (form) {
     let lemma = form[1][0][0], le = await lookupPt(lemma);
@@ -1477,7 +1523,7 @@ function applyLang() {
   document.documentElement.lang = LANG;
   $("#q").placeholder = L("placeholder");
   $("#credit").textContent = L("credit");
-  $("#rdLink").textContent = R("nav");
+  $("#rdLink").textContent = R("nav"); studyLink();
   $("#report").textContent = { en: "⚑ Report a mistake", es: "⚑ Avisar de un error" }[LANG];
   document.querySelectorAll("#langToggle button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === LANG));
 }
@@ -1508,7 +1554,7 @@ input.addEventListener("input", () => {
     const text = input.value.trim();
     list.innerHTML = `<li class="live" data-s="1"><span class="sub trstatus">${esc(loadingMsg || L("trWorking"))}</span></li>`;
     list.hidden = false;
-    if (!mtReady()) { list.innerHTML = `<li class="live" data-s="1"><span class="sub">${esc(L("pressEnter"))}</span></li>`; return; }
+    if (!mtReady() && detectLang(text) !== "en") { list.innerHTML = `<li class="live" data-s="1"><span class="sub">${esc(L("pressEnter"))}</span></li>`; return; }
     liveTimer = setTimeout(async () => {
       const from = detectLang(text), to = from === "pt" ? LANG : "pt";
       const res = await translate(text, from, to);

@@ -138,7 +138,7 @@ async function analyzeWord(w, prev, next, prevCat = "", ctx = null, refl = false
   // a letter's name (é, a) is never what a sentence means; after a noun, an adjective (casa nova)
   // inside a sentence, a verb form beats a letter name or an interjection (é = is, not "E" or "yeah")
   if (entry && form && form[1].some(([, d]) => d.includes(":")) &&
-      entry[1].every((e) => ["intj", "letter", "character"].includes(e.pos) || e.s.every((x) => /letter/i.test(x.g)))) entry = null;
+      entry[1].every((e) => ["intj", "letter", "character", "contraction"].includes(e.pos) || e.s.every((x) => /letter/i.test(x.g)))) entry = null;
   if (entry && entry[1].every((e) => e.s.every((x) => /letter/i.test(x.g)))) entry = null;
   if (form && prevCat === "noun") {
     const adjForm = form[1].find(([, d]) => !d.includes(":"));

@@ -257,3 +257,37 @@ a.gl:hover, a.gl:focus-visible { color: var(--accent); text-decoration-color: cu
 .trio .litq { margin: 10px 0 0; }
 .trio blockquote { font-size: 15px; }
 .chip { white-space: normal; overflow-wrap: anywhere; }
+
+/* the word's page: the answer first, the rest folded */
+.wtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.wtop .word { overflow-wrap: anywhere; min-width: 0; }
+.star { flex: none; border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.star[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.hero { margin: 8px 0 10px; }
+.hero p { margin: 2px 0; font-size: 22px; line-height: 1.35; }
+.hero small { display: inline-block; min-width: 92px; font-size: 13px; color: var(--muted); }
+.hero .esw { font-size: inherit; }
+.hero .chip { font-size: 12px; vertical-align: middle; }
+.whead .pron { margin-top: 12px; }
+.whead .tabs { margin-bottom: 0; }
+details.more { margin: 8px 0 4px; font-size: 15px; }
+details.more > summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; padding: 4px 0; }
+details.more > ol { margin-top: 8px; }
+@media (prefers-color-scheme: dark) { .star[aria-pressed="true"] { color: #10241c; } }
+
+/* saved words and flashcards */
+.fcard { text-align: center; padding: 28px 20px; }
+.fcard .word { font-size: 36px; }
+.fcard .hero small { min-width: 0; margin-right: 6px; }
+.fcard .ex { text-align: left; max-width: 460px; margin: 14px auto; }
+.fbtns { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+.fbtn { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 999px; padding: 11px 22px; font: inherit; font-weight: 600; cursor: pointer; }
+.fbtn.go { background: var(--accent); border-color: var(--accent); color: #fff; }
+.fbar { height: 6px; border-radius: 3px; background: var(--chip); overflow: hidden; margin: 0 0 16px; }
+.fbar i { display: block; height: 100%; background: var(--accent); }
+.swords { list-style: none; margin: 0; padding: 0; }
+.swords li { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.swords li > a { font-weight: 600; font-size: 17px; }
+.swords .sub { flex: 1; min-width: 0; }
+.swords button { border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 4px 8px; }
+.fbtns[hidden], #stAns[hidden] { display: none; }

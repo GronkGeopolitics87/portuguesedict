@@ -1,0 +1,2 @@
+Translation engine: @browsermt/bergamot-translator 0.4.9, Mozilla Public License 2.0 (LICENSE.txt), unchanged.
+Source: https://github.com/browsermt/bergamot-translator

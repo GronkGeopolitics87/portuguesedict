@@ -2,15 +2,16 @@
 // on the user's device. No account, no outside translation service, no cost per use.
 //   pt/es -> en, pt <-> es : our copy of opus-mt-tc-bible-big-itc-deu_eng_fra_por_spa (Apache 2.0), served by this
 //                            site in pieces (mt/itc/; tools/README: "Translation models")
-//   en -> pt/es            : opus-mt-en-ROMANCE, from Hugging Face
-// Both write several versions side by side and keep the most likely one (beam.js).
+//                            It writes several versions side by side and keeps the most likely one (beam.js).
+//   en -> pt, en -> es     : Firefox's own translation models (Mozilla, MPL 2.0), 26 MB each (mt/enpt, mt/enes), with
+//                            their engine (vendor/bergamot). As good as models ten times larger, and much faster.
 import { AutoTokenizer, AutoModelForSeq2SeqLM, Tensor, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
 import { beamSearch } from "./beam.js?v=1";
 
 env.allowLocalModels = true;
 env.allowRemoteModels = true;
 const ITC = "pd/itc";
-const REPO = { itc: ITC, "opus-mt-en-ROMANCE": "Xenova/opus-mt-en-ROMANCE" };
+const REPO = { itc: ITC };
 env.localModelPath = new URL("./models/", self.location).pathname; // a path, not a URL: the library treats URLs as remote
 env.backends.onnx.wasm.wasmPaths = new URL("./vendor/", self.location).href;
 env.backends.onnx.wasm.numThreads = 1;
@@ -50,7 +51,7 @@ env.fetch = siteFetch;
 self.fetch = siteFetch;
 
 // the translators this site used before: their files (about 400 MB) are deleted from the device
-caches.open("transformers-cache").then(async (c) => { for (const k of await c.keys()) if (/opus-mt-ROMANCE-en|tc-big-itc-itc/.test(k.url)) c.delete(k); }).catch(() => {});
+caches.open("transformers-cache").then(async (c) => { for (const k of await c.keys()) if (/opus-mt-ROMANCE-en|opus-mt-en-ROMANCE|tc-big-itc-itc/.test(k.url)) c.delete(k); }).catch(() => {});
 
 const models = {};
 function load(name) {
@@ -70,7 +71,48 @@ function load(name) {
   return models[name];
 }
 
-const TARGET = { pt: ">>pt_br<<", es: ">>es<<", en: null };
+// ---- from English: the Firefox engine runs in a worker of its own
+let engine = null, calls = 0;
+const answers = {};
+function ask(name, ...args) {
+  return new Promise((ok, no) => { answers[++calls] = [ok, no]; engine.postMessage({ id: calls, name, args }); });
+}
+const pairs = {};
+function loadPair(to) {
+  pairs[to] ||= (async () => {
+    if (!engine) {
+      engine = new Worker(new URL("./vendor/bergamot/translator-worker.js", self.location));
+      engine.onmessage = ({ data: { id, result, error } }) => { const [ok, no] = answers[id] || []; delete answers[id]; if (error) no?.(new Error(error.message)); else ok?.(result); };
+      engine.onerror = (e) => { for (const k of Object.keys(answers)) { answers[k][1](new Error(e.message || "translator engine")); delete answers[k]; } };
+      engine.ready = ask("initialize", {});
+    }
+    await engine.ready;
+    const sizes = { model: 23500000, lex: 2200000, vocab: 410000 }, got = {}, total = 26110000;
+    const file = async (name) => {
+      const r = await webFetch(new URL(`./mt/en${to}/${name}.gz?v=1`, self.location).href);
+      if (!r.ok) throw new Error("translator file " + r.status);
+      const parts = [], reader = r.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value); got[name] = (got[name] || 0) + value.length;
+        self.postMessage({ type: "loading", file: name, progress: Math.min(99, Math.round(100 * Object.values(got).reduce((a, b) => a + b, 0) / total)) });
+      }
+      const blob = new Blob(parts), head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+      if (head[0] !== 0x1f || head[1] !== 0x8b) return blob.arrayBuffer();   // a server that unpacks it on the way
+      return new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    };
+    const [model, shortlist, vocab] = await Promise.all(Object.keys(sizes).map(file));
+    await ask("loadTranslationModel", { from: "en", to }, { model, shortlist, vocabs: [vocab], qualityModel: null });
+  })();
+  pairs[to].catch(() => { delete pairs[to]; if (engine) { engine.terminate(); engine = null; for (const k of Object.keys(pairs)) delete pairs[k]; } });
+  return pairs[to];
+}
+async function runEnglish(sentences, to) {
+  await loadPair(to);
+  const r = await ask("translate", { models: [{ from: "en", to }], texts: sentences.map((s) => ({ text: s.trim(), html: false })) });
+  return r.map((x) => [x.target.text.trim()]);
+}
 
 // Split into sentences so long texts translate well and keep their line breaks.
 function pieces(text) {
@@ -127,12 +169,12 @@ async function translate(text, from, to) {
   const blocks = pieces(text);
   const flat = blocks.flatMap((b) => (typeof b === "string" ? [] : b.filter((s) => s.trim())));
   if (!flat.length) return { text, cached: false };
-  const keyOf = (s) => `v5|${from}>${to}|${s.trim().toLowerCase()}`;
+  const keyOf = (s) => `${from === "en" ? "v6" : "v5"}|${from}>${to}|${s.trim().toLowerCase()}`;
   const known = await Promise.all(flat.map((s) => remember(keyOf(s))));
   const todo = flat.filter((s, i) => known[i] === undefined);
   let res = todo;
   if (todo.length) {
-    res = from === "en" ? await run("opus-mt-en-ROMANCE", res, TARGET[to]) : await run("itc", res, ITC_TO[to]);   // never through a third language
+    res = from === "en" ? await runEnglish(res, to) : await run("itc", res, ITC_TO[to]);   // never through a third language
     todo.forEach((s, i) => store(keyOf(s), res[i]));
   }
   let j = 0;
@@ -152,7 +194,7 @@ self.onmessage = async ({ data }) => {
     return;
   }
   if (warm) { // load the models in the background before the first sentence
-    try { await load(from === "en" ? "opus-mt-en-ROMANCE" : "itc"); } catch {}
+    try { await (from === "en" ? loadPair("pt") : load("itc")); } catch {}
     self.postMessage({ type: "ready" });
     return;
   }

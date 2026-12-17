@@ -3,7 +3,11 @@
 const FILES = "pd-files";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(FILES).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  const c = await caches.open(FILES);
+  for (const k of await c.keys()) if (/\/mt\/itc\/(?:enc|dec)\./.test(k.url)) await c.delete(k);
+  await self.clients.claim();
+})()));
 async function keep(req, res) {
   if (!res.ok || res.status === 206) return;
   const c = await caches.open(FILES), u = new URL(req.url);
@@ -16,6 +20,7 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   const ours = u.origin === location.origin, lib = u.hostname === "cdn.jsdelivr.net";
   if (!ours && !lib) return;                               // models and voices from Hugging Face have their own storage
+  if (/\/mt\/itc\/(?:enc|dec)\./.test(u.pathname)) return;    // the large model is stored once, already joined (translate-worker.js)
   const fixed = lib || u.searchParams.has("v") || u.pathname.includes("/vendor/");
   e.respondWith((async () => {
     const c = await caches.open(FILES);

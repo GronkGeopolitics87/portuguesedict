@@ -1,0 +1,2 @@
+Translation model: Firefox Translations, en-pt (base-memory), by Mozilla. Mozilla Public License 2.0 (LICENSE.txt), unchanged, recompressed.
+Source: https://github.com/mozilla/firefox-translations-models

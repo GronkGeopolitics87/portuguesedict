@@ -30,13 +30,13 @@ async function fillLiterature() {
     .map(([b, n]) => `<i>${esc(litBooks[b]?.title || b)}</i> (${esc(LTx("times", n))})`).join(" · ");
   box.innerHTML = `<div class="card lit">
     <p class="pos">📚 ${esc(LTx("title"))}</p>
-    ${L.x.map(([sen, b, form]) => {
+    ${L.x.map(([sen, b, form], i) => {
       const bk = litBooks[b] || {};
-      return `<figure class="litq">
+      return `${i === 1 ? `<details class="more"><summary>${LANG === "es" ? `${L.x.length - 1} más` : `${L.x.length - 1} more`}</summary>` : ""}<figure class="litq">
         <blockquote lang="pt" data-gl="pt">${mark(sen, form)}</blockquote>
         <div class="autotr sub" data-text="${esc(sen)}">…</div>
         <figcaption>— ${esc(bk.author || "")}, <a href="${esc(bk.url || "#")}" target="_blank" rel="noopener"><i>${esc(bk.title || b)}</i></a> (${esc(bk.year || "")})</figcaption>
-      </figure>`;
+      </figure>${i && i === L.x.length - 1 ? "</details>" : ""}`;
     }).join("")}
     <p class="sub litcount">${esc(LTx("usedIn"))}: ${counts}</p>
   </div>`;

@@ -129,7 +129,7 @@ async function showWord(btn) {
   const w = btn.dataset.w, verse = btn.closest(".verse").textContent.trim();
   const r = await resolveWord(w);
   let html = `<button type="button" class="rdclose" aria-label="${esc(R("close"))}">✕</button>
-    <div class="rdword">${esc(w)} <button class="say" onclick="speak('${esc(w).replace(/'/g, "\\'")}','pt-PT')">▶</button></div>`;
+    <div class="rdword">${esc(w)} <button class="say" onclick="speak('${esc(w).replace(/'/g, "\\'")}','pt-PT')">▶</button> ${saveButton(w)}</div>`;
   if (!r) html += `<p class="sub">${esc(R("notFound"))}</p>`;
   else {
     if (r.old) html += `<div class="archaic">⏳ ${esc(R("oldOf", r.old))}</div>`;
