@@ -1,29 +1,4 @@
-// Reading mode (#/read): paste a stanza or a page, tap any word to see what it means,
-// with the translation of the verse it is in. Made for Os Lusíadas and other older texts.
-// Loaded before app.js; uses its helpers (lookupPt, lookupOld, translate, senseHtml...) only at run time.
-
-const RT = {
-  en: {
-    nav: "Reading", title: "Reading mode", sub: "Paste a stanza or a page. Tap any word to see what it means.",
-    paste: "📋 Paste", sample: "Example: Lusíadas I, 1", clear: "✕ Clear", placeholder: "Paste Portuguese text here…",
-    legendOld: "old spelling or archaic word", legendMiss: "not found",
-    tapHint: "Tap a word.", verse: "This verse", stanza: "Translate this stanza", full: "Full entry →",
-    conj: "Conjugation →", oldOf: (m) => `old spelling; today written “${m}”`, formOf: "form of", notFound: "Not in the dictionary.",
-    close: "Close", modern: "Read in modern Portuguese as:", archaicWord: "Archaic word.",
-  },
-  es: {
-    nav: "Lectura", title: "Modo lectura", sub: "Pega una estrofa o una página. Toca cualquier palabra para ver qué significa.",
-    paste: "📋 Pegar", sample: "Ejemplo: Lusíadas I, 1", clear: "✕ Borrar", placeholder: "Pega aquí el texto en portugués…",
-    legendOld: "grafía antigua o palabra arcaica", legendMiss: "no encontrada",
-    tapHint: "Toca una palabra.", verse: "Este verso", stanza: "Traducir esta estrofa", full: "Entrada completa →",
-    conj: "Conjugación →", oldOf: (m) => `grafía antigua; hoy se escribe «${m}»`, formOf: "forma de", notFound: "No está en el diccionario.",
-    close: "Cerrar", modern: "Leído en portugués moderno como:", archaicWord: "Palabra arcaica.",
-  },
-};
-const R = (k, ...a) => { const v = RT[LANG][k] ?? RT.en[k]; return typeof v === "function" ? v(...a) : v; };
-
-// Os Lusíadas, Canto I, stanza 1 (Camões, 1572; public domain)
-const SAMPLE = `As armas e os barões assinalados,
+const RT={en:{nav:"Reading",title:"Reading mode",sub:"Paste a stanza or a page. Tap any word to see what it means.",paste:"📋 Paste",sample:"Example: Lusíadas I, 1",clear:"✕ Clear",placeholder:"Paste Portuguese text here…",legendOld:"old spelling or archaic word",legendMiss:"not found",tapHint:"Tap a word.",verse:"This verse",stanza:"Translate this stanza",full:"Full entry →",conj:"Conjugation →",oldOf:a=>`old spelling; today written “${a}”`,formOf:"form of",notFound:"Not in the dictionary.",close:"Close",modern:"Read in modern Portuguese as:",archaicWord:"Archaic word."},es:{nav:"Lectura",title:"Modo lectura",sub:"Pega una estrofa o una página. Toca cualquier palabra para ver qué significa.",paste:"📋 Pegar",sample:"Ejemplo: Lusíadas I, 1",clear:"✕ Borrar",placeholder:"Pega aquí el texto en portugués…",legendOld:"grafía antigua o palabra arcaica",legendMiss:"no encontrada",tapHint:"Toca una palabra.",verse:"Este verso",stanza:"Traducir esta estrofa",full:"Entrada completa →",conj:"Conjugación →",oldOf:a=>`grafía antigua; hoy se escribe «${a}»`,formOf:"forma de",notFound:"No está en el diccionario.",close:"Cerrar",modern:"Leído en portugués moderno como:",archaicWord:"Palabra arcaica."}},R=(a,...r)=>{const e=RT[LANG][a]??RT.en[a];return typeof e=="function"?e(...r):e},SAMPLE=`As armas e os barões assinalados,
 Que da ocidental praia Lusitana,
 Por mares nunca de antes navegados,
 Passaram ainda além da Taprobana,
@@ -39,49 +14,10 @@ De África e de Ásia andaram devastando;
 E aqueles, que por obras valerosas
 Se vão da lei da morte libertando;
 Cantando espalharei por toda parte,
-Se a tanto me ajudar o engenho e arte.`;
-
-const WORD = /([\p{L}][\p{L}'’-]*[\p{L}]|[\p{L}])/u;
-const resolved = new Map(); // word -> {lemma, entries, form, old} | null
-
-// What dictionary entry is behind a word as it appears in the text?
-async function resolveWord(raw) {
-  const q = raw.toLowerCase().replace("’", "'");
-  if (resolved.has(q)) return resolved.get(q);
-  let r = await lookupPt(q), old = null, archaic = ARCHAIC[q] || null;
-  if (!r.entry && !r.form) {
-    const o = await lookupOld(q);
-    if (o) { r = o; old = o.modern; }
-  }
-  let out = null, own = r.entry ? r.entry[1] : [];
-  if (r.form) {
-    // a form of other words (obras -> obra and obrar): nouns/adjectives first, verbs after, then the word's own entries
-    const seen = new Set([r.entry && r.entry[0]]), groups = [];
-    const cands = [...r.form[1]].sort((x, y) => x[1].includes(":") - y[1].includes(":"));
-    for (const [lemma, code] of cands) {
-      if (seen.has(lemma) || groups.length >= 2) continue;
-      seen.add(lemma);
-      let le = await lookupPt(lemma);
-      for (let hop = 0; hop < 3 && !le.entry && le.form; hop++) le = await lookupPt(le.form[1][0][0]);
-      if (le.entry) groups.push({ lemma: le.entry[0], code, entries: le.entry[1] });
-    }
-    if (groups.length) out = { lemma: groups[0].lemma, entries: groups[0].entries, groups, extra: own, old };
-  }
-  if (!out && r.entry) out = { lemma: r.entry[0], entries: own, groups: [], extra: [], old };
-  // archaic: in the old-words list, or every meaning of the word is archaic, obsolete or a variant spelling
-  const isOld = (s) => (s.u || []).some((u) => /archaic|obsolete|dated/.test(u)) ||
-    /^(archaic|obsolete|dated)\b|spelling of|^variante|^forma antiga|^o mesmo que/i.test(s.g);
-  if (out) out.archaic = archaic || (out.entries.every((e) => e.s.length && e.s.every(isOld)) ? out.lemma : null);
-  resolved.set(q, out);
-  return out;
-}
-
-function readView() {
-  const text = localStorage.getItem("readText") ?? SAMPLE;
-  return `<div class="card">
+Se a tanto me ajudar o engenho e arte.`,WORD=/([\p{L}][\p{L}'’-]*[\p{L}]|[\p{L}])/u,resolved=new Map;async function resolveWord(a){const r=a.toLowerCase().replace("’","'");if(resolved.has(r))return resolved.get(r);let e=await lookupPt(r),o=null,s=ARCHAIC[r]||null;if(!e.entry&&!e.form){const l=await lookupOld(r);l&&(e=l,o=l.modern)}let t=null,c=e.entry?e.entry[1]:[];if(e.form){const l=new Set([e.entry&&e.entry[0]]),n=[],p=[...e.form[1]].sort((d,m)=>d[1].includes(":")-m[1].includes(":"));for(const[d,m]of p){if(l.has(d)||n.length>=2)continue;l.add(d);let u=await lookupPt(d);for(let f=0;f<3&&!u.entry&&u.form;f++)u=await lookupPt(u.form[1][0][0]);u.entry&&n.push({lemma:u.entry[0],code:m,entries:u.entry[1]})}n.length&&(t={lemma:n[0].lemma,entries:n[0].entries,groups:n,extra:c,old:o})}!t&&e.entry&&(t={lemma:e.entry[0],entries:c,groups:[],extra:[],old:o});const i=l=>(l.u||[]).some(n=>/archaic|obsolete|dated/.test(n))||/^(archaic|obsolete|dated)\b|spelling of|^variante|^forma antiga|^o mesmo que/i.test(l.g);return t&&(t.archaic=s||(t.entries.every(l=>l.s.length&&l.s.every(i))?t.lemma:null)),resolved.set(r,t),t}function readView(){const a=localStorage.getItem("readText")??SAMPLE;return`<div class="card">
     <h1 class="trtitle">${esc(R("title"))}</h1>
     <p class="sub">${esc(R("sub"))}</p>
-    <textarea id="rdIn" class="rdin" rows="4" spellcheck="false" placeholder="${esc(R("placeholder"))}">${esc(text)}</textarea>
+    <textarea id="rdIn" class="rdin" rows="4" spellcheck="false" placeholder="${esc(R("placeholder"))}">${esc(a)}</textarea>
     <div class="trtools">
       <button type="button" class="say" id="rdPaste">${esc(R("paste"))}</button>
       <button type="button" class="say" id="rdSample">${esc(R("sample"))}</button>
@@ -92,116 +28,14 @@ function readView() {
   <div class="rdgrid">
     <div class="card rdtext" id="rdText" lang="pt"></div>
     <aside class="card rdpanel" id="rdPanel" aria-live="polite"><p class="sub">${esc(R("tapHint"))}</p></aside>
-  </div>`;
-}
-
-function renderText(text) {
-  const stanzas = text.replace(/\r/g, "").split(/\n\s*\n/).filter((s) => s.trim());
-  $("#rdText").innerHTML = stanzas.map((st, si) => `<div class="stanza" data-s="${si}">
-    ${st.split("\n").map((line, li) => `<div class="verse" data-l="${li}">${line.split(WORD).map((p, i) =>
-      i % 2 ? `<button type="button" class="rw" data-w="${esc(p)}">${esc(p)}</button>` : esc(p)).join("")}</div>`).join("")}
-    <button type="button" class="say rdstanza" data-s="${si}">⇄ ${esc(R("stanza"))}</button>
+  </div>`}function renderText(a){const r=a.replace(/\r/g,"").split(/\n\s*\n/).filter(e=>e.trim());$("#rdText").innerHTML=r.map((e,o)=>`<div class="stanza" data-s="${o}">
+    ${e.split(`
+`).map((s,t)=>`<div class="verse" data-l="${t}">${s.split(WORD).map((c,i)=>i%2?`<button type="button" class="rw" data-w="${esc(c)}">${esc(c)}</button>`:esc(c)).join("")}</div>`).join("")}
+    <button type="button" class="say rdstanza" data-s="${o}">⇄ ${esc(R("stanza"))}</button>
     <div class="rdtr sub" hidden></div>
-  </div>`).join("");
-  markWords();
-}
-
-// Colour old spellings and words the dictionary does not have, as the text is drawn.
-async function markWords() {
-  const buttons = [...document.querySelectorAll("#rdText .rw")];
-  const seen = new Set();
-  for (const b of buttons) {
-    const w = b.dataset.w.toLowerCase();
-    if (seen.has(w)) continue;
-    seen.add(w);
-    const r = await resolveWord(w);
-    if (!$("#rdText")) return; // left the page
-    const cls = !r ? "miss" : r.old || r.archaic ? "old" : "";
-    if (cls) document.querySelectorAll(`#rdText .rw`).forEach((x) => { if (x.dataset.w.toLowerCase() === w) x.classList.add(cls); });
-  }
-}
-
-async function showWord(btn) {
-  document.querySelectorAll("#rdText .rw.on").forEach((x) => x.classList.remove("on"));
-  btn.classList.add("on");
-  const panel = $("#rdPanel");
-  panel.classList.add("open");
-  const w = btn.dataset.w, verse = btn.closest(".verse").textContent.trim();
-  const r = await resolveWord(w);
-  let html = `<button type="button" class="rdclose" aria-label="${esc(R("close"))}">✕</button>
-    <div class="rdword">${esc(w)} <button class="say" onclick="speak('${esc(w).replace(/'/g, "\\'")}','pt-PT')">▶</button> ${saveButton(w)}</div>`;
-  if (!r) html += `<p class="sub">${esc(R("notFound"))}</p>`;
-  else {
-    if (r.old) html += `<div class="archaic">⏳ ${esc(R("oldOf", r.old))}</div>`;
-    else if (r.archaic) {
-      const a = archaicInfo(r.entries);
-      const modern = ARCHAIC[w.toLowerCase()] || (a && a.modern);
-      html += `<div class="archaic">⏳ ${esc(R("archaicWord"))}${modern ? ` ${esc(L("todaySay"))} ${link(modern)}` : ""}</div>`;
-    }
-    const entryHtml = (e) => {
-      const lite = e.s.slice(0, 4).map((x) => ({ ...x, x: [], syn: [] }));
-      return `<p class="pos">${esc(POS[LANG][e.pos] || e.pos)} · <b>${esc(e.head)}</b></p>
-        ${e.see ? `<div class="sub">≈ ${e.see.map(link).join(", ")}</div>` : ""}
-        <ol class="senses">${lite.map(senseHtml).join("")}</ol>`;
-    };
-    if (r.groups.length) for (const g of r.groups) {
-      html += `<div class="notice">${esc(R("formOf"))} ${link(g.lemma)}: ${describeForm(g.code)}</div>` +
-        g.entries.slice(0, 2).map(entryHtml).join("");
-    } else html += r.entries.slice(0, 2).map(entryHtml).join("");
-    html += (r.extra || []).slice(0, 1).map(entryHtml).join("");
-    html += `<p class="links"><a href="#/pt/${encodeURIComponent(r.lemma)}">${esc(R("full"))}</a>
-      ${r.entries.some((e) => e.conj) ? ` · <a href="#/conj/${encodeURIComponent(r.lemma)}">${esc(R("conj"))}</a>` : ""}</p>`;
-  }
-  html += `<div class="rdverse"><p class="pos">${esc(R("verse"))}</p><div class="pt">${esc(verse)}</div><div class="rdvtr">…</div></div>`;
-  panel.innerHTML = html;
-  fillAutoTranslations();
-  const res = await translate(verse, "pt", LANG, true);
-  const out = panel.querySelector(".rdvtr");
-  if (out && panel.contains(out)) out.innerHTML = res.type === "result"
-    ? `${esc(res.result)}${res.modern ? `<div class="sub" style="font-size:13px">${esc(R("modern"))} ${esc(res.modern)}</div>` : ""}` : "";
-}
-
-async function translateStanza(btn) {
-  const st = btn.closest(".stanza"), box = st.querySelector(".rdtr");
-  const text = [...st.querySelectorAll(".verse")].map((v) => v.textContent.trim()).join("\n");
-  box.hidden = false;
-  box.textContent = "…";
-  btn.disabled = true;
-  // the whole stanza at once: the model translates much better with the full sentence than verse by verse
-  const res = await translate(text.replace(/\n/g, " "), "pt", LANG, true);
-  box.textContent = res.type === "result" ? res.result : "";
-  btn.disabled = false;
-}
-
-function bindReader() {
-  const input = $("#rdIn");
-  let timer;
-  renderText(input.value);
-  input.addEventListener("input", () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { localStorage.setItem("readText", input.value); renderText(input.value); }, 400);
-  });
-  const set = (t) => { input.value = t; localStorage.setItem("readText", t); renderText(t); };
-  $("#rdSample").onclick = () => set(SAMPLE);
-  $("#rdClear").onclick = () => { set(""); input.focus(); };
-  $("#rdPaste").onclick = async () => { try { set(await navigator.clipboard.readText()); } catch { input.focus(); } };
-  $("#rdText").addEventListener("click", (e) => {
-    const w = e.target.closest(".rw");
-    if (w) return void showWord(w);
-    const s = e.target.closest(".rdstanza");
-    if (s) translateStanza(s);
-  });
-  $("#rdPanel").addEventListener("click", (e) => {
-    if (e.target.closest(".rdclose")) {
-      $("#rdPanel").classList.remove("open");
-      document.querySelectorAll("#rdText .rw.on").forEach((x) => x.classList.remove("on"));
-    }
-  });
-}
-
-function readRoute() {
-  document.title = `${R("title")} | PortugueseDict`;
-  $("#q").value = "";
-  $("#app").innerHTML = readView();
-  bindReader();
-}
+  </div>`).join(""),markWords()}async function markWords(){const a=[...document.querySelectorAll("#rdText .rw")],r=new Set;for(const e of a){const o=e.dataset.w.toLowerCase();if(r.has(o))continue;r.add(o);const s=await resolveWord(o);if(!$("#rdText"))return;const t=s?s.old||s.archaic?"old":"":"miss";t&&document.querySelectorAll("#rdText .rw").forEach(c=>{c.dataset.w.toLowerCase()===o&&c.classList.add(t)})}}async function showWord(a){document.querySelectorAll("#rdText .rw.on").forEach(l=>l.classList.remove("on")),a.classList.add("on");const r=$("#rdPanel");r.classList.add("open");const e=a.dataset.w,o=a.closest(".verse").textContent.trim(),s=await resolveWord(e);let t=`<button type="button" class="rdclose" aria-label="${esc(R("close"))}">✕</button>
+    <div class="rdword">${esc(e)} <button class="say" onclick="speak('${esc(e).replace(/'/g,"\\'")}','pt-PT')">▶</button> ${saveButton(e)}</div>`;if(!s)t+=`<p class="sub">${esc(R("notFound"))}</p>`;else{if(s.old)t+=`<div class="archaic">⏳ ${esc(R("oldOf",s.old))}</div>`;else if(s.archaic){const n=archaicInfo(s.entries),p=ARCHAIC[e.toLowerCase()]||n&&n.modern;t+=`<div class="archaic">⏳ ${esc(R("archaicWord"))}${p?` ${esc(L("todaySay"))} ${link(p)}`:""}</div>`}const l=n=>{const p=n.s.slice(0,4).map(d=>({...d,x:[],syn:[]}));return`<p class="pos">${esc(POS[LANG][n.pos]||n.pos)} · <b>${esc(n.head)}</b></p>
+        ${n.see?`<div class="sub">≈ ${n.see.map(link).join(", ")}</div>`:""}
+        <ol class="senses">${p.map(senseHtml).join("")}</ol>`};if(s.groups.length)for(const n of s.groups)t+=`<div class="notice">${esc(R("formOf"))} ${link(n.lemma)}: ${describeForm(n.code)}</div>`+n.entries.slice(0,2).map(l).join("");else t+=s.entries.slice(0,2).map(l).join("");t+=(s.extra||[]).slice(0,1).map(l).join(""),t+=`<p class="links"><a href="#/pt/${encodeURIComponent(s.lemma)}">${esc(R("full"))}</a>
+      ${s.entries.some(n=>n.conj)?` · <a href="#/conj/${encodeURIComponent(s.lemma)}">${esc(R("conj"))}</a>`:""}</p>`}t+=`<div class="rdverse"><p class="pos">${esc(R("verse"))}</p><div class="pt">${esc(o)}</div><div class="rdvtr">…</div></div>`,r.innerHTML=t,fillAutoTranslations();const c=await translate(o,"pt",LANG,!0),i=r.querySelector(".rdvtr");i&&r.contains(i)&&(i.innerHTML=c.type==="result"?`${esc(c.result)}${c.modern?`<div class="sub" style="font-size:13px">${esc(R("modern"))} ${esc(c.modern)}</div>`:""}`:"")}async function translateStanza(a){const r=a.closest(".stanza"),e=r.querySelector(".rdtr"),o=[...r.querySelectorAll(".verse")].map(t=>t.textContent.trim()).join(`
+`);e.hidden=!1,e.textContent="…",a.disabled=!0;const s=await translate(o.replace(/\n/g," "),"pt",LANG,!0);e.textContent=s.type==="result"?s.result:"",a.disabled=!1}function bindReader(){const a=$("#rdIn");let r;renderText(a.value),a.addEventListener("input",()=>{clearTimeout(r),r=setTimeout(()=>{localStorage.setItem("readText",a.value),renderText(a.value)},400)});const e=o=>{a.value=o,localStorage.setItem("readText",o),renderText(o)};$("#rdSample").onclick=()=>e(SAMPLE),$("#rdClear").onclick=()=>{e(""),a.focus()},$("#rdPaste").onclick=async()=>{try{e(await navigator.clipboard.readText())}catch{a.focus()}},$("#rdText").addEventListener("click",o=>{const s=o.target.closest(".rw");if(s)return void showWord(s);const t=o.target.closest(".rdstanza");t&&translateStanza(t)}),$("#rdPanel").addEventListener("click",o=>{o.target.closest(".rdclose")&&($("#rdPanel").classList.remove("open"),document.querySelectorAll("#rdText .rw.on").forEach(s=>s.classList.remove("on")))})}function readRoute(){document.title=`${R("title")} | PortugueseDict`,$("#q").value="",$("#app").innerHTML=readView(),bindReader()}

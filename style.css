@@ -291,3 +291,16 @@ details.more > ol { margin-top: 8px; }
 .swords .sub { flex: 1; min-width: 0; }
 .swords button { border: 0; background: none; color: var(--muted); font-size: 15px; cursor: pointer; padding: 4px 8px; }
 .fbtns[hidden], #stAns[hidden] { display: none; }
+
+/* what a verb tense is (tenses.js) */
+.tname { all: unset; cursor: pointer; border-bottom: 1px dotted currentColor; }
+.tname::after { content: " ⓘ"; font-size: .8em; opacity: .55; }
+.tname:hover, .tname:focus-visible { color: var(--accent, #2e7d5b); }
+.tname:focus-visible { outline: 2px solid; outline-offset: 3px; border-radius: 3px; }
+#tensebox { border: 0; border-radius: 18px; padding: 22px 22px 18px; width: min(520px, calc(100vw - 24px)); max-height: 88vh; overflow: auto; box-sizing: border-box; background: var(--card, #fff); color: inherit; box-shadow: 0 16px 60px rgb(0 0 0 / .3); }
+#tensebox::backdrop { background: rgb(0 0 0 / .45); }
+#tensebox h2 { margin: 0 36px 2px 0; } #tensebox ul { padding-left: 20px; margin: 8px 0; } #tensebox li { margin: 3px 0; }
+.tclose { all: unset; cursor: pointer; float: right; padding: 6px 10px; font-size: 18px; }
+.twhat { font-size: 18px; margin: 6px 0; } .tex { margin: 10px 0; } .tlike { font-weight: 600; margin: 10px 0 6px; }
+.tnote { background: rgb(46 125 91 / .1); border-radius: 10px; padding: 9px 12px; margin: 8px 0 0; }
+.tforms { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .tforms span { background: rgb(46 125 91 / .12); border-radius: 999px; padding: 3px 11px; } .tforms i { opacity: .65; font-style: normal; }

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://gronkgeopolitics87.github.io/portuguesedict/sitemap.xml

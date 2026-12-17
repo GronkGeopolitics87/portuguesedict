@@ -1,64 +1,11 @@
-// "In literature": real sentences from classic Portuguese books for the word on the page
-// (data/lit, built by tools/build_literature.js), each translated on the device straight into
-// English or Spanish. Loaded before app.js; uses its helpers only at run time.
-
-const LT = {
-  en: { title: "In literature", usedIn: "Used in", times: (n) => (n === 1 ? "once" : `${n}×`) },
-  es: { title: "En la literatura", usedIn: "Aparece en", times: (n) => (n === 1 ? "1 vez" : `${n} veces`) },
-};
-const LTx = (k, ...a) => { const v = LT[LANG][k] ?? LT.en[k]; return typeof v === "function" ? v(...a) : v; };
-let litBooks = null;
-
-function litPlaceholder(word) {
-  return `<div id="lit" data-w="${esc(word)}"></div>`;
-}
-
-async function fillLiterature() {
-  const box = document.getElementById("lit");
-  if (!box || !box.dataset.w) return;
-  const word = box.dataset.w;
-  box.removeAttribute("data-w");
-  litBooks ||= await fetch(`data/lit/books.json?v=${DATA_V}`).then((r) => r.json()).catch(() => ({}));
-  const shard = await fetch(`data/lit/${key(word)}.json?v=${DATA_V}`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  const L = shard[word];
-  if (!L || !box.isConnected) return;
-  const mark = (sen, form) => {
-    const i = sen.indexOf(form);
-    return i < 0 ? esc(sen) : `${esc(sen.slice(0, i))}<mark>${esc(form)}</mark>${esc(sen.slice(i + form.length))}`;
-  };
-  const counts = Object.entries(L.c).sort((a, b) => b[1] - a[1])
-    .map(([b, n]) => `<i>${esc(litBooks[b]?.title || b)}</i> (${esc(LTx("times", n))})`).join(" · ");
-  box.innerHTML = `<div class="card lit">
+const LT={en:{title:"In literature",usedIn:"Used in",times:s=>s===1?"once":`${s}×`},es:{title:"En la literatura",usedIn:"Aparece en",times:s=>s===1?"1 vez":`${s} veces`}},LTx=(s,...i)=>{const r=LT[LANG][s]??LT.en[s];return typeof r=="function"?r(...i):r};let litBooks=null;function litPlaceholder(s){return`<div id="lit" data-w="${esc(s)}"></div>`}async function fillLiterature(){const s=document.getElementById("lit");if(!s||!s.dataset.w)return;const i=s.dataset.w;s.removeAttribute("data-w"),litBooks||=await fetch(`data/lit/books.json?v=${DATA_V}`).then(t=>t.json()).catch(()=>({}));const o=(await fetch(`data/lit/${key(i)}.json?v=${DATA_V}`).then(t=>t.ok?t.json():{}).catch(()=>({})))[i];if(!o||!s.isConnected)return;const f=(t,n)=>{const u=t.indexOf(n);return u<0?esc(t):`${esc(t.slice(0,u))}<mark>${esc(n)}</mark>${esc(t.slice(u+n.length))}`},g=Object.entries(o.c).sort((t,n)=>n[1]-t[1]).map(([t,n])=>`<i>${esc(litBooks[t]?.title||t)}</i> (${esc(LTx("times",n))})`).join(" · ");s.innerHTML=`<div class="card lit">
     <p class="pos">📚 ${esc(LTx("title"))}</p>
-    ${L.x.map(([sen, b, form], i) => {
-      const bk = litBooks[b] || {};
-      return `${i === 1 ? `<details class="more"><summary>${LANG === "es" ? `${L.x.length - 1} más` : `${L.x.length - 1} more`}</summary>` : ""}<figure class="litq">
-        <blockquote lang="pt" data-gl="pt">${mark(sen, form)}</blockquote>
-        <div class="autotr sub" data-text="${esc(sen)}">…</div>
-        <figcaption>— ${esc(bk.author || "")}, <a href="${esc(bk.url || "#")}" target="_blank" rel="noopener"><i>${esc(bk.title || b)}</i></a> (${esc(bk.year || "")})</figcaption>
-      </figure>${i && i === L.x.length - 1 ? "</details>" : ""}`;
-    }).join("")}
-    <p class="sub litcount">${esc(LTx("usedIn"))}: ${counts}</p>
-  </div>`;
-}
-
-// Os Lusíadas in two human translations, both long out of copyright, for the stanza a verse belongs to:
-// Spanish by Luis Gómez de Tapia (1580), English by J. J. Aubertin (1878). Built by tools/build_lusiadas.py.
-let lusIdx = null;
-async function humanStanza(text) {
-  const norm = fold(text).replace(/-/g, " ").match(/[a-z]+/g) || [];
-  if (norm.length < 3 || norm.length > 80) return "";
-  const get = (f) => fetch(`data/lusiadas/${f}.json?v=${DATA_V}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  lusIdx ||= await get("idx");
-  const q = norm.join(" "), all = (lusIdx || []).filter(([, , t]) => (" " + t + " ").includes(" " + q + " "));
-  if (all.length !== 1) return "";   // not the poem, or a phrase found in several stanzas
-  const [c, n] = all[0], st = ((await get(c)) || {})[n], verse = (L) => L.map((l) => esc(l)).join("<br>");
-  if (!st || !(st[1] || st[2])) return "";
-  const es = LANG === "es", first = st[0].findIndex((l) => q.includes(fold(l).replace(/-/g, " ").match(/[a-z]+/g).join(" ")) || fold(l).replace(/-/g, " ").match(/[a-z]+/g).join(" ").includes(q));
-  const box = (lang, L, who) => (L ? `<figure class="litq"><figcaption><b>${lang === "es" ? "🇪🇸 Español" : lang === "en" ? "🇬🇧 English" : "🇵🇹 Português"}</b> ${who}</figcaption><blockquote lang="${lang}">${verse(L)}</blockquote></figure>` : "");
-  const pt = `<figure class="litq"><figcaption><b>🇵🇹 Português</b> Luís de Camões (1572)</figcaption><blockquote lang="pt">${st[0].map((l, i) => (i === first ? `<mark>${esc(l)}</mark>` : esc(l))).join("<br>")}</blockquote></figure>`;
-  const T = [box("es", st[1], "Luis Gómez de Tapia (1580)"), box("en", st[2], "J. J. Aubertin (1878)")];
-  return `<details class="card lit human" open><summary class="pos">📜 ${es ? `Os Lusíadas, canto ${c}, estrofa ${n}: traducida por personas` : `Os Lusíadas, canto ${c}, stanza ${n}: translated by people`}</summary>
-    <div class="trio">${pt}${(es ? T : T.reverse()).join("")}</div>
-    <p class="sub" style="font-size:13px">${es ? "Traducciones en verso, antiguas y libres: siguen el sentido de la estrofa, no palabra por palabra." : "Old, free translations in verse: they follow the sense of the stanza, not word by word."}</p></details>`;
-}
+    ${o.x.map(([t,n,u],c)=>{const d=litBooks[n]||{};return`${c===1?`<details class="more"><summary>${LANG==="es"?`${o.x.length-1} más`:`${o.x.length-1} more`}</summary>`:""}<figure class="litq">
+        <blockquote lang="pt" data-gl="pt">${f(t,u)}</blockquote>
+        <div class="autotr sub" data-text="${esc(t)}">…</div>
+        <figcaption>— ${esc(d.author||"")}, <a href="${esc(d.url||"#")}" target="_blank" rel="noopener"><i>${esc(d.title||n)}</i></a> (${esc(d.year||"")})</figcaption>
+      </figure>${c&&c===o.x.length-1?"</details>":""}`}).join("")}
+    <p class="sub litcount">${esc(LTx("usedIn"))}: ${g}</p>
+  </div>`}let lusIdx=null;async function humanStanza(s){const i=fold(s).replace(/-/g," ").match(/[a-z]+/g)||[];if(i.length<3||i.length>80)return"";const r=e=>fetch(`data/lusiadas/${e}.json?v=${DATA_V}`).then(a=>a.ok?a.json():null).catch(()=>null);lusIdx||=await r("idx");const o=i.join(" ");let f=(lusIdx||[]).filter(([,,e])=>(" "+e+" ").includes(" "+o+" "));if(!f.length&&i.length>=5){const e=i.slice(1).map((l,$)=>` ${i[$]} ${l} `),a=[];for(const l of lusIdx||[]){const $=` ${l[2]} `,k=e.filter(h=>$.includes(h)).length/e.length;k>=.5&&i.filter(h=>$.includes(` ${h} `)).length/i.length>=.75&&a.push([k,l])}a.sort((l,$)=>$[0]-l[0]),(a.length===1||a[1]&&a[0][0]>a[1][0]+.1)&&(f=[a[0][1]])}if(f.length!==1)return"";const[g,t]=f[0],n=(await r(g)||{})[t],u=e=>e.map(a=>esc(a)).join("<br>");if(!n||!(n[1]||n[2]))return"";const c=LANG==="es",d=n[0].map(e=>fold(e).replace(/-/g," ").match(/[a-z]+/g)||[]),p=d.map(e=>e.filter(a=>i.includes(a)).length/e.length),m=d.findIndex(e=>o.includes(e.join(" "))||e.join(" ").includes(o)),x=m>=0?m:p.indexOf(Math.max(...p)),b=(e,a,l)=>a?`<figure class="litq"><figcaption><b>${e==="es"?"🇪🇸 Español":e==="en"?"🇬🇧 English":"🇵🇹 Português"}</b> ${l}</figcaption><blockquote lang="${e}">${u(a)}</blockquote></figure>`:"",j=`<figure class="litq"><figcaption><b>🇵🇹 Português</b> Luís de Camões (1572)</figcaption><blockquote lang="pt">${n[0].map((e,a)=>a===x?`<mark>${esc(e)}</mark>`:esc(e)).join("<br>")}</blockquote></figure>`,v=[b("es",n[1],"Luis Gómez de Tapia (1580)"),b("en",n[2],n[3]?c?"Traducción nuestra, verso a verso":"Our own, line by line":"J. J. Aubertin (1878)")];return`<details class="card lit human" open><summary class="pos">📜 ${c?`Os Lusíadas, canto ${g}, estrofa ${t}`:`Os Lusíadas, canto ${g}, stanza ${t}`}</summary>
+    <div class="trio">${j}${(c?v:v.reverse()).join("")}</div>
+    <p class="sub" style="font-size:13px">${c?"Traducciones en verso, antiguas y libres: siguen el sentido de la estrofa, no palabra por palabra.":"Old, free translations in verse: they follow the sense of the stanza, not word by word."}</p></details>`}
