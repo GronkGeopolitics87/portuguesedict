@@ -330,3 +330,27 @@ details.more > ol { margin-top: 8px; }
 .wlist { list-style: none; padding: 0; margin: 8px 0; } .wlist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); } .wlist s { color: #c0453a; } .wlist .say { flex: none; } .wideas li { margin: 5px 0; }
 @media (max-width: 560px) { .top { gap: 8px 14px; } .brand { font-size: 20px; flex: 1; } .langtoggle { order: 0; margin-left: 0; } .langtoggle button { font-size: 13px; padding: 5px 9px; }
   .toplink { order: 2; flex: 1; text-align: center; font-size: 15px; padding: 2px 0; } }
+/* deep dives */
+.dstages { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 2px 10px; font-size: 12.5px; color: var(--muted); }
+.dstages li { flex: 1; border-top: 3px solid var(--line); padding-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dstages li.past { border-color: var(--accent-soft); } .dstages li.on { border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.dkick { text-transform: uppercase; letter-spacing: .09em; font-size: 12px; font-weight: 700; color: var(--accent); margin: 0; }
+.dtitle { font-family: Georgia, "Iowan Old Style", serif; font-size: 30px; line-height: 1.2; margin: 6px 0 10px; font-weight: 700; }
+.dplan { list-style: none; padding: 0; margin: 10px 0 14px; display: grid; gap: 8px; font-size: 17px; } .dplan i { font-style: normal; display: inline-block; width: 30px; }
+.dgls { display: flex; flex-wrap: wrap; gap: 7px; margin: 6px 0 16px; } .dgl { background: var(--accent-soft); border-radius: 999px; padding: 5px 11px; font-size: 15px; } .dgl b { font-weight: 600; margin-right: 3px; }
+.dtext { margin: 8px 0 20px; } .dpar { margin-bottom: 20px; }
+.dtext p[data-look] { font-family: Georgia, "Iowan Old Style", serif; font-size: 19px; line-height: 1.75; margin: 0; white-space: pre-line; }
+.dtext .dpar:first-child p[data-look]::first-letter { float: left; font-size: 3.2em; line-height: .85; padding: 5px 8px 0 0; color: var(--accent); font-weight: 700; }
+.dtools { display: flex; gap: 8px; margin-top: 6px; opacity: .8; } .dtools .say { font-size: 13px; padding: 3px 10px; }
+.dtr { color: var(--muted); font-size: 16px; line-height: 1.6; border-left: 3px solid var(--accent-soft); padding-left: 12px; margin: 8px 0 0; }
+.dsmall { font-family: Georgia, serif; font-style: italic; font-size: 18px; color: var(--muted); font-weight: 400; }
+.dinput { width: 100%; box-sizing: border-box; font: inherit; font-size: 18px; line-height: 1.5; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.dcheck { list-style: none; padding: 0; margin: 4px 0 12px; display: flex; flex-wrap: wrap; gap: 7px; } .dcheck li { border: 1.5px dashed var(--line); border-radius: 999px; padding: 4px 11px; font-size: 15px; }
+.dcheck li.on { border-style: solid; border-color: var(--accent); background: var(--accent-soft); } .dcheck li.on::before { content: "✓ "; }
+.dmodel { margin-top: 14px; padding: 12px 16px; border-radius: 12px; border: 1.5px solid var(--accent-soft); }
+.dcmp ul { margin: 8px 0; padding-left: 20px; } .dcmp li { margin: 4px 0; } .lopts .near { border-color: var(--gold, #c9a227); }
+.lstep details.more[open] .lread { max-height: 40vh; overflow: auto; }
+.lmods a.lpro { grid-column: 1 / -1; background: var(--accent-soft); border-color: var(--accent); }
+.ddif { background: #fdf0c4; border-radius: 4px; padding: 0 2px; font-weight: 700; }
+.dtext .dverse p[data-look] { font-style: italic; padding-left: 16px; border-left: 3px solid var(--gold); }
+.dtext .dpar.dverse p[data-look]::first-letter { float: none; font-size: inherit; color: inherit; padding: 0; font-weight: inherit; line-height: inherit; }
