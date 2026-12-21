@@ -355,3 +355,8 @@ details.more > ol { margin-top: 8px; }
 .ddif { background: #fdf0c4; border-radius: 4px; padding: 0 2px; font-weight: 700; }
 .dtext .dverse p[data-look] { font-style: italic; padding-left: 16px; border-left: 3px solid var(--gold); }
 .dtext .dpar.dverse p[data-look]::first-letter { float: none; font-size: inherit; color: inherit; padding: 0; font-weight: inherit; line-height: inherit; }
+.refs { font-size: 13px; color: var(--muted); margin-top: 16px; line-height: 1.6; }
+.guide h2 { font-size: 18px; margin: 20px 0 6px; color: var(--accent); }
+.gintro { font-size: 18px; line-height: 1.5; }
+.grule { margin: 10px 0; font-size: 17px; line-height: 1.4; } .grule small { color: var(--muted); font-size: 13px; }
+.gtable { border-collapse: collapse; margin: 12px 0; font-size: 17px; } .gtable th, .gtable td { border: 1px solid var(--line); padding: 6px 12px; text-align: center; } .gtable th { background: var(--accent-soft); }
