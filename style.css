@@ -360,3 +360,4 @@ details.more > ol { margin-top: 8px; }
 .gintro { font-size: 18px; line-height: 1.5; }
 .grule { margin: 10px 0; font-size: 17px; line-height: 1.4; } .grule small { color: var(--muted); font-size: 13px; }
 .gtable { border-collapse: collapse; margin: 12px 0; font-size: 17px; } .gtable th, .gtable td { border: 1px solid var(--line); padding: 6px 12px; text-align: center; } .gtable th { background: var(--accent-soft); }
+.places p { margin: 10px 0; line-height: 1.45; }
