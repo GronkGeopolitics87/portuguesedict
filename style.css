@@ -361,3 +361,12 @@ details.more > ol { margin-top: 8px; }
 .grule { margin: 10px 0; font-size: 17px; line-height: 1.4; } .grule small { color: var(--muted); font-size: 13px; }
 .gtable { border-collapse: collapse; margin: 12px 0; font-size: 17px; } .gtable th, .gtable td { border: 1px solid var(--line); padding: 6px 12px; text-align: center; } .gtable th { background: var(--accent-soft); }
 .places p { margin: 10px 0; line-height: 1.45; }
+::highlight(place) { text-decoration: underline dotted var(--accent); text-underline-offset: 3px; }
+.placename { cursor: help; border-bottom: 1px dotted var(--accent); }
+#placetip { position: fixed; z-index: 60; width: min(320px, calc(100vw - 16px)); background: var(--card, #fff); color: var(--ink, inherit); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.22); padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+#placetip p { margin: 4px 0; }
+.pmap { width: 100%; height: auto; display: block; border-radius: 8px; background: #cfe3f1; }
+.mland { fill: #efe8d8; stroke: #a89f8a; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.mriver { fill: none; stroke: #c0392b; stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+.marea { fill: rgba(192,57,43,.25); stroke: #c0392b; stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.mring { fill: none; stroke: #c0392b; stroke-width: 2; vector-effect: non-scaling-stroke; } .mdot { fill: #c0392b; }
