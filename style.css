@@ -373,3 +373,4 @@ details.more > ol { margin-top: 8px; }
 .gender { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; border: 1px solid currentColor; white-space: nowrap; }
 .gender.f { color: #b0306a; } .gender.m { color: #1d5fa8; } .gender.mf { color: #6a48a8; } .gender b { color: var(--ink); }
 .hero small .gender { margin: 4px 0 0; display: table; }
+.chip.same { font-weight: 400; font-size: 13px; vertical-align: middle; }
