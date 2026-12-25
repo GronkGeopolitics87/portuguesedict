@@ -374,3 +374,13 @@ details.more > ol { margin-top: 8px; }
 .gender.f { color: #b0306a; } .gender.m { color: #1d5fa8; } .gender.mf { color: #6a48a8; } .gender b { color: var(--ink); }
 .hero small .gender { margin: 4px 0 0; display: table; }
 .chip.same { font-weight: 400; font-size: 13px; vertical-align: middle; }
+.sebox { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.sebox .setitle { margin: 0 0 10px; font-size: 16px; } .sebox .sub { margin: 8px 0 0; font-size: 14px; }
+.secols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seside { border-radius: 10px; padding: 10px 12px; background: var(--accent-soft); border: 2px solid transparent; min-width: 0; overflow-wrap: anywhere; }
+.seside.here { border-color: var(--accent); } .seside.off { background: none; border: 1px dashed var(--line); color: var(--muted); }
+.sename { margin: 0 0 4px; font-size: 20px; font-weight: 700; } .sename a { color: inherit; text-decoration: none; } .sename em { font-style: normal; color: #b5531c; }
+.semean { margin: 2px 0; font-size: 16px; line-height: 1.35; } .seex { margin: 8px 0 0; font-size: 15px; line-height: 1.4; } .seex small { color: var(--muted); }
+.secam { margin: 10px 0 0; font-size: 15px; line-height: 1.5; } .secam small { color: var(--muted); }
+.selist a { display: inline-block; margin: 0 8px 8px 0; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; } .selist a.on { background: var(--accent); color: #fff; }
+.seform { display: flex; gap: 8px; margin: 12px 0; } .seform input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); color: inherit; }
