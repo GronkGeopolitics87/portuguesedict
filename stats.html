@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>PortugueseDict</title><style>body { height: 9000px; }</style></head><body>
+<!-- Google Analytics, kept apart from the dictionary (see stats.js). Opened only after the visitor says yes. -->
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag() { dataLayer.push(arguments); }
+const ID = "G-HP6TTDT19X", BASE = location.href.replace(/stats\.html.*$/, "");
+let utm = "", from = "", on = false;
+const later = [];
+window["ga-disable-" + ID] = true;   // Google's script counts a visit to this frame by itself: not until the first section is known
+gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
+gtag("js", new Date());
+window.addEventListener("message", (e) => {
+  if (e.origin !== location.origin || e.source !== parent) return;
+  const m = e.data || {};
+  if (m.stats === "start") {
+    from = m.from; utm = m.utm ? "?" + m.utm : "";
+    const s = document.createElement("script"); s.async = true; s.src = "https://www.googletagmanager.com/gtag/js?id=" + ID; document.head.append(s);
+    s.onload = () => setTimeout(() => { window["ga-disable-" + ID] = false; on = true; gtag("config", ID, { send_page_view: false, page_location: BASE + utm, page_title: "PortugueseDict", page_referrer: from, allow_google_signals: false, allow_ad_personalization_signals: false, cookie_path: "/portuguesedict/" }); later.splice(0).forEach(tell); }, 300);
+  } else if (m.stats) { if (on) tell(m); else later.push(m); }
+});
+function tell(m) {
+  if (m.stats === "view") {
+    const page = { page_location: BASE + (m.section === "home" ? "" : m.section) + utm, page_title: m.section, page_referrer: from };
+    gtag("set", page);
+    gtag("event", "page_view", { ...page, site_language: m.lang, engagement_time_msec: Math.max(1, Math.round(m.ms)) });
+    from = ""; utm = "";
+  }
+  if (m.stats === "time") gtag("event", "user_engagement", { engagement_time_msec: Math.round(m.ms), transport_type: "beacon" });
+}
+</script></body></html>
