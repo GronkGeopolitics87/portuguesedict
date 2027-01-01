@@ -386,12 +386,12 @@ details.more > ol { margin-top: 8px; }
 .seform { display: flex; gap: 8px; margin: 12px 0; } .seform input { flex: 1; min-width: 0; font: inherit; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); color: inherit; }
 
 /* the question about visit statistics */
-#statsAsk { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 560px; z-index: 40; display: flex; gap: 10px 16px; align-items: center;
+#statsAsk, .askbar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: 0 auto; max-width: 560px; z-index: 40; display: flex; gap: 10px 16px; align-items: center;
   background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.18); font-size: 14px; }
-#statsAsk p { margin: 0; flex: 1; }
-#statsAsk div { display: flex; gap: 8px; }
-#statsAsk button { font: inherit; font-weight: 600; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); cursor: pointer; white-space: nowrap; }
-@media (max-width: 560px) { #statsAsk { flex-direction: column; align-items: stretch; } #statsAsk button { flex: 1; } }
+#statsAsk p, .askbar p { margin: 0; flex: 1; }
+#statsAsk div, .askbar div { display: flex; gap: 8px; }
+#statsAsk button, .askbar button { font: inherit; font-weight: 600; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--accent); background: var(--card); color: var(--accent); cursor: pointer; white-space: nowrap; }
+@media (max-width: 560px) { #statsAsk, .askbar { flex-direction: column; align-items: stretch; } #statsAsk button, .askbar button { flex: 1; } }
 /* history and culture */
 .hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; } .hcard { display: flex; flex-direction: column; gap: 3px; margin: 0; color: var(--ink); text-decoration: none; } .hcard:hover { border-color: var(--accent); } .hcard small[lang] { font-family: Georgia, serif; font-style: italic; } .hicon { font-size: 30px; line-height: 1.2; }
 .htabs { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 4px 0 12px; } .htabs button { border: 0; background: var(--card); color: var(--ink); padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; } .htabs button[aria-pressed="true"] { background: var(--accent); color: #fff; }
@@ -401,3 +401,14 @@ details.more > ol { margin-top: 8px; }
 .hq p { margin: 10px 0 6px; } .hopts { display: flex; flex-wrap: wrap; gap: 8px; } .hopts button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 8px; padding: 8px 14px; font: inherit; cursor: pointer; } .hopts .good { background: #2e7d4f; color: #fff; } .hopts .bad { background: #b3392f; color: #fff; }
 .hmap { width: 100%; height: auto; } .hmap .hnum { font: 700 3.6px sans-serif; fill: #fff; text-anchor: middle; } .htable { overflow-x: auto; } .htable table { border-collapse: collapse; width: 100%; font-size: 15px; } .htable th, .htable td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; } .htable thead th { white-space: normal; font-size: 13px; color: var(--muted); }
 @media (max-width: 560px) { .top { column-gap: 7px; } .toplink { flex: 0 1 auto; font-size: 13px; white-space: nowrap; margin: 0 auto; } }
+
+/* the plain pages (tools/build_more_pages.py) and the poem */
+.lnav { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 12px 0; } .lvl { margin: 14px 0 2px; font-size: 17px; }
+.lw { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 4px; } .lw span { display: inline-flex; flex-direction: column; font-size: 14px; line-height: 1.35; } .lw a { font-weight: 600; } .lw i { font-style: normal; } .lw em { font-style: normal; color: var(--muted); }
+.lfirst { padding-left: 46px; } .lfirst li { padding: 3px 0; } .flinks { font-size: 14px; margin: 0 0 14px; } .refs { padding-left: 20px; margin: 6px 0; }
+.trio blockquote { margin: 6px 0 0; }
+.poemgo { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; } .poemgo p { margin: 0 0 4px; } .poemgo .fbtn { text-decoration: none; } .pmwhere { font-size: 20px; font-weight: 700; } .pmwhere small { font-size: 13px; }
+.poem .rdstanza { display: none; } .poem .rdtext { font-size: 21px; } .poem .fbtn { text-decoration: none; padding: 10px 18px; } .poem .lit blockquote { margin-left: 0; }
+.poemtop .lnav { justify-content: flex-start; gap: 10px 24px; } .poemtop select, .poemtop input { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); } .poemtop input { width: 84px; }
+.dygrid { font-size: 30px; letter-spacing: 4px; margin: 8px 0; }
+@media (max-width: 560px) { .poem .rdtext { font-size: 16.5px; } }
